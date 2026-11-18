@@ -1,0 +1,76 @@
+# Run 1: Phase 1, skeleton and free propagation
+
+Status: **waiting on the hand-written `kinetic_step`** (task A5). Branch `phase-1`. Not yet accepted.
+
+## Results
+
+Test suite on 2026-11-18 (`pytest -q`, quick config, 135 × 135 grid, dx = λ/8):
+
+```
+15 failed, 42 passed in 0.60s
+```
+
+All 15 failures are `NotImplementedError` from the `kinetic_step` stub (`test_kinetic_stub.py` 7,
+`test_free_packet.py` 5, `test_convergence.py` 3). Every test that does not need the stub passes.
+
+Not yet run (need the stub): norm conservation, speed, upper-cone, dt-convergence tests, and
+`scripts/benchmark.py`. No time or memory numbers exist yet; the plan's figures are still estimates.
+
+### Your predictions (record before the first propagation run)
+
+| # | Question | Prediction | Measured |
+|---|---|---|---|
+| 1 | Norm error \|‖ψ‖² − 1\| after 1000 free steps | | |
+| 2 | Centroid speed of the 30° packet: exactly 1, or less? Why? | | |
+| 3 | Error ratio when dt is halved (bump potential) | | |
+
+## Walkthrough
+
+- `grid.make_grid` refuses even sizes. On an odd grid every k has an exact −k partner (tested bit for bit),
+  which time reversal needs.
+- `states` builds the plane front and the 30° packet in k-space, projected onto the upper cone at each k.
+  The front's lower-cone weight is < 1e-28 and its density is the same at every y to 1e-14.
+- `propagate.StrangStepper` precomputes K(dt) (from `kinetic_step`) and P(dt/2) (batched eigh) and applies
+  the full palindrome every step.
+- The stepper is checked without the kinetic step: an identity placeholder gives P(dt/2)P(dt/2) = P(dt)
+  to 1e-13; a scalar e^{−i dt kx} placeholder moves the packet by exactly +dt in x and 0 in y (1e-10).
+- `apply_hamiltonian`: exact on grid plane waves (|k| and |k − A|, 1e-12) and Hermitian (1e-12 relative).
+  The velocity identity 2 Im⟨xψ|Hψ⟩ = ⟨k̂⟩ holds to 1e-10 for the 30° packet at t = 0, so the 1e-8
+  centroid-velocity test is achievable on this grid.
+
+## What works well
+
+- Placeholder kinetic matrices isolate my stepper code from your stub. If `test_kinetic_stub.py` passes and
+  `test_free_packet.py` fails, the bug is in the stepper.
+- Fields are read-only inside the stepper, inputs are never modified, and complex V/A or W < 0 are rejected.
+
+## Bugs
+
+| # | File | Bug | Effect | Fix |
+|---|---|---|---|---|
+| 1 | tests/test_states.py | Expected the 30° packet's centroid at its envelope centre (x0, y0) | Failed by exactly 0.25 in x | Test now expects x0 + ⟨𝒜⟩ (Berry connection), see below |
+| 2 | tests/test_states.py | Norm tolerance 1e-14 | Failed at 2.7e-14 (summation round-off ≈ √N·ε) | Tolerance 1e-12 |
+
+## Method notes
+
+- **Berry-connection shift.** For ψ̂(k) = c(k) u(k) e^{−ik·r0} with u = (1, e^{iθ_k})/√2, the centroid is
+  ⟨r⟩ = r0 + ⟨𝒜⟩, 𝒜 = i⟨u|∇_k u⟩ = (ky, −kx)/(2|k|²). At 30° that is ≈ (+0.25, −0.43)/k0, as measured.
+  The shift depends on the spinor gauge; it vanishes for the front (θ_k = 0 everywhere). Relevant to A3.
+- **Unvalidated threshold.** The dt-convergence window [3.5, 4.5] assumes dt = 0.2 is in the asymptotic
+  regime. If your stub passes its unit tests but this test fails, the likely cause is a dt⁴ correction,
+  not your code; I will explain before changing anything.
+
+## Suggested order of work
+
+1. Write `kinetic_step` (A5) and run `pytest -q tests/test_kinetic_stub.py` until it passes.
+2. Record predictions 1–3 above, then run `pytest -q` (all 57 tests).
+3. Run `python scripts/benchmark.py` and paste the table here; it replaces the plan's time estimates.
+4. Accept Phase 1 → tag `v1`, merge to `main`, start Phase 2.
+
+## Changes made
+
+| Before | Problem | Now | Why it matters |
+|---|---|---|---|
+| Empty repo | Nothing to test | `src/dirac/` package, 57 tests, quick config | Phase 1 skeleton per the plan |
+| Packet test assumed centroid = envelope centre | False for Dirac spinors | Tests the Berry-shifted centroid | Later centroid/velocity tests rely on the right reference point |
+| 1e-14 norm tolerances | Below round-off | 1e-12 | Still 100× tighter than the 1e-10 conservation test |

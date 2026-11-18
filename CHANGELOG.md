@@ -16,6 +16,8 @@
 - 14 stepper tests that need no kinetic step (placeholders check step order and FFT axes), and 15 ★ tests
   (`test_kinetic_stub.py`, `test_free_packet.py`, `test_convergence.py`) that fail with `NotImplementedError`
   until the stub is written.
+- `scripts/benchmark.py` (setup time, ms/step, peak memory on the three planned grids; needs the stub) and
+  `docs/results/run-1.md` (test results so far, prediction table, bugs found).
 
 ### Found
 - A Dirac packet's |ψ|² centroid is not its envelope centre: it is shifted by the Berry connection
