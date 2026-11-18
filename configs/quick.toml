@@ -1,0 +1,34 @@
+# Quick config: small grid for the unit tests (each well under 1 s).
+# Lengths with suffix _lam are in wavelengths λ = 2π/k0; load_config adds code-unit copies (units of 1/k0).
+
+[physics]
+k0 = 1.0             # carrier wavevector; sets the length unit (CLAUDE.md), so E = v_F k0 = 1
+
+[grid]
+nx = 135             # odd (3^3·5): no unpaired Nyquist mode, so the discrete σ·p stays exactly time-reversal symmetric
+ny = 135             # square box so the tilted packet stays ≥ 10σ from the periodic edges during the centroid tests
+dx_lam = 0.125       # 8 points per wavelength (CLAUDE.md minimum); k_max = 4 k0, far above the packet momenta
+
+[time]
+dt = 0.2             # units of 1/(v_F k0), ~31 steps per wave period; dt only sets the V/A splitting error
+
+[front]              # y-uniform plane front: the launch used in all physics runs
+x0_lam = 6.0         # 8σ from the left edge, so periodic wrap-around does not bias the centroid
+sigma_x_lam = 0.75   # std of |ψ|²; momentum spread 1/(2σx) ≈ 0.11 k0
+
+[packet]             # 2D packet tilted by 30°: the only test state with ky ≠ 0, so it checks the ky part of kinetic_step
+x0_lam = 7.5
+y0_lam = 7.5
+sigma_x_lam = 0.75
+sigma_y_lam = 0.75
+theta0_deg = 30.0
+
+[bump]               # smooth Gaussian bump for the dt-convergence test (free motion is exact for any dt)
+x0_lam = 9.0         # on the front's path during the 24-time-unit test
+y0_lam = 8.4
+width_lam = 2.0      # Gaussian std, ≫ λ so the bump is smooth like the real disorder
+height = 0.1         # units of E = v_F k0, the strong end of the proposal's V_rms/E range
+
+[constant_A]         # uniform vector potential for the second convergence test: no field, but [σ·p, σ·A] ≠ 0
+Ax = 0.0
+Ay = 0.2             # units of k0
