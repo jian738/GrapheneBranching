@@ -1,0 +1,21 @@
+[project]
+name = "dirac"
+version = "0.1.0"
+description = "Split-operator Dirac solver: branched electron flow and Loschmidt echo in graphene (Chem 242)"
+requires-python = ">=3.11"  # tomllib (stdlib) is used to read configs
+dependencies = ["numpy", "scipy", "matplotlib"]  # exact versions: requirements-lock.txt
+
+[tool.pytest.ini_options]
+# Import src/dirac directly, so no `pip install` step changes the compbio env.
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = [
+    "slow: production-config checks; run with `pytest -m slow`",
+]
+# Default run uses the quick config only (< 1 min).
+addopts = "-m 'not slow'"
+# numpy divide-by-zero / invalid-value warnings mean a NaN is being made (e.g. 0/0 at k = 0);
+# treat them as test failures instead of letting NaN reach the propagator.
+filterwarnings = [
+    "error::RuntimeWarning",
+]

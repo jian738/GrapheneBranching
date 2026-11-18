@@ -1,0 +1,14 @@
+# Raw simulation output and cached data are regenerated from configs + seeds; never commit them.
+runs/
+data/
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Editors / OS
+.ipynb_checkpoints/
+.DS_Store
+.vscode/
