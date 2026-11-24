@@ -127,3 +127,22 @@ def load_sweep(cfg: dict, runs_dir) -> dict:
                 si[e, s], ent[e, s], norms[e, s] = f["si"], f["entropy"], f["final_norm"]
     return {"x": x, "si": si, "entropy": ent, "eps": np.array(eps_list), "seeds": seeds, "final_norm": norms,
             "missing": missing}
+
+
+def echo_steps(cfg: dict) -> int:
+    """Steps per leg for [echo] travel: the front covers `travel` (code units) at speed 1, so n = round(travel/dt)."""
+    return int(round(cfg["echo"]["travel"] / cfg["time"]["dt"]))
+
+
+def build_echo_setup(cfg: dict, eps: float, seed: int) -> dict:
+    """Everything one disorder-only echo needs from a config: grid, start state, stepper, absorber and step count.
+
+    Out: dict with grid, psi0 (plane front), stepper (the SAME object serves both legs, so H cannot differ between
+    them), W (absorber), n_steps. Needs the hand-written kinetic_step.
+    """
+    g = grid_from_config(cfg)
+    f = cfg["front"]
+    fields = branching_fields(cfg, g, eps, seed)
+    psi0 = gaussian_front(g, f["x0"], f["sigma_x"], cfg["physics"]["k0"])
+    stepper = StrangStepper(g, fields["V"], 0.0, 0.0, fields["W"], cfg["time"]["dt"])
+    return {"grid": g, "psi0": psi0, "stepper": stepper, "W": fields["W"], "n_steps": echo_steps(cfg)}
