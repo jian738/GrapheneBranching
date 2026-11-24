@@ -187,7 +187,7 @@ def plot_onset(x, si_mean, eps, fit: dict, cfg: dict) -> Figure:
         ax1.axhline(1.0, color=MUTED, lw=HAIRLINE)
         ax1.set_xlabel("distance into the disorder / λ")
         ax1.set_ylabel("SI, mean over seeds")
-        ax1.set_title("Scintillation index; dots mark the first caustic")
+        ax1.set_title(f"Scintillation index; dots mark d_c ({an.get('estimator', 'peak')} estimator)")
         ax1.legend(loc="upper right")
         ok = np.isfinite(fit["d_c"])
         ax2.loglog(eps[ok], fit["d_c"][ok] / lam, "o", ms=MARKER, color=SERIES_1, mec=SURFACE, mew=LINE,
@@ -208,4 +208,28 @@ def plot_onset(x, si_mean, eps, fit: dict, cfg: dict) -> Figure:
         ax2.set_ylabel("d_c / λ")
         _plain_log_ticks(ax2, eps, fit["d_c"][ok] / lam)
         ax2.legend(loc="lower left")
+    return fig
+
+
+def plot_collapse(x, si_mean, eps, d_c, cfg: dict, residual: float) -> Figure:
+    """Seed-averaged SI against (x − onset)/d_c(ε): curves that lie on one line mean the shape only stretches with d_c.
+
+    In: x (nx,), si_mean (n_eps, nx), eps (n_eps,), d_c (n_eps,) in code units, residual from collapse_residual.
+    """
+    import matplotlib as mpl
+
+    from .diagnostics import collapse_residual
+
+    out = collapse_residual(x, si_mean, d_c, cfg["disorder"]["x_on"])
+    colors = ordinal_colors(len(eps))
+    fig = _figure(figsize=(6.4, 4.2), layout="constrained")
+    with mpl.rc_context(STYLE):
+        ax = fig.subplots()
+        for e, (ep, c) in enumerate(zip(eps, colors)):
+            ax.plot(out["u"], out["curves"][e], color=c, label=f"ε = {ep:g}")
+        ax.axhline(1.0, color=MUTED, lw=HAIRLINE)
+        ax.set_xlabel("distance into the disorder / d_c(ε)")
+        ax.set_ylabel("SI, mean over seeds")
+        ax.set_title(f"Collapse test: residual {residual:.3f} (0 = one shape)")
+        ax.legend(loc="upper right")
     return fig

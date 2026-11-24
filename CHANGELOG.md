@@ -13,6 +13,10 @@
 - `states.directional_weights` (right- vs left-moving weight by cone projection).
 - Scripts `branched_flow_maps.py`, `onset_sweep.py`, `plot_onset.py`; `docs/results/run-2.md`.
 
+- `diagnostics.rising_edge_distance`, `onset_exponent(method="edge")`, `collapse_residual`; `plotting.plot_collapse`;
+  `plot_onset.py` reports primary and secondary estimators and a collapse figure. Config: `estimator = "edge"`,
+  `edge_frac = 0.5`, `smooth_lam` 2.5 → 0.5 (validated on synthetic sweeps, see run-2.md).
+
 ### Found
 - On synthetic data with exponent −2/3 built in, the first-peak onset estimator returns −0.653 (CI excludes
   −2/3) when the SI peak is broad (10 λ) on a rising background; unbiased for narrow peaks or flat background.

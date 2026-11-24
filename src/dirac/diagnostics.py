@@ -72,6 +72,27 @@ def branch_entropy(I: np.ndarray, axis=-2) -> np.ndarray:
     return -np.sum(plogp, axis=axis)
 
 
+def _first_peak(x, si, x_onset, smooth, rel_height, x_max):
+    """Smooth SI and find its first qualifying peak inside [x_onset, x_max].
+
+    Out: (xs, sw, i) with xs, sw the window's x and smoothed SI and i the peak index in them, or None if no
+    local maximum reaches rel_height × the window maximum (the domain is too short, or SI is still rising).
+    """
+    x = np.asarray(x, dtype=float)
+    dx = x[1] - x[0]
+    s = gaussian_filter1d(np.asarray(si, dtype=float), sigma=smooth / dx, mode="nearest")
+    x_max = x[-1] if x_max is None else x_max
+    idx = np.flatnonzero((x >= x_onset) & (x <= x_max))
+    if idx.size < 3:
+        return None
+    xs, sw = x[idx], s[idx]
+    threshold = rel_height * np.max(sw)
+    for i in range(1, sw.size - 1):
+        if sw[i] >= sw[i - 1] and sw[i] > sw[i + 1] and sw[i] >= threshold:
+            return xs, sw, i
+    return None
+
+
 def first_caustic_distance(x, si, x_onset: float, smooth: float, rel_height: float = 0.5,
                            x_max: float | None = None) -> float:
     """Distance from x_onset to the first peak of the smoothed SI(x).
@@ -82,20 +103,32 @@ def first_caustic_distance(x, si, x_onset: float, smooth: float, rel_height: flo
     Out: x_peak − x_onset, or NaN if no qualifying peak lies inside the window (e.g. SI still rising at x_max:
          the domain is too short, which must be reported, not hidden).
     """
-    x = np.asarray(x, dtype=float)
-    si = np.asarray(si, dtype=float)
-    dx = x[1] - x[0]
-    s = gaussian_filter1d(si, sigma=smooth / dx, mode="nearest")
-    x_max = x[-1] if x_max is None else x_max
-    idx = np.flatnonzero((x >= x_onset) & (x <= x_max))
-    if idx.size < 3:
+    found = _first_peak(x, si, x_onset, smooth, rel_height, x_max)
+    return float("nan") if found is None else float(found[0][found[2]] - x_onset)
+
+
+def rising_edge_distance(x, si, x_onset: float, smooth: float, edge_frac: float = 0.5,
+                         rel_height: float = 0.5, x_max: float | None = None) -> float:
+    """Distance from x_onset to where the smoothed SI first rises to edge_frac × its first-peak height.
+
+    In:  as first_caustic_distance, plus edge_frac in (0, 1): the fraction of the first peak's height that
+         defines the edge.
+    Out: x_edge − x_onset (linear interpolation between grid points), or NaN when there is no first peak.
+    Why: if SI(x) keeps one shape and only stretches with d_c(ε), any fixed-fraction crossing scales exactly
+    like d_c whatever the peak width, so the exponent does not depend on how broad the peak is. The first-peak
+    position shares that property but is also pulled by a broad top and a sloping background.
+    """
+    found = _first_peak(x, si, x_onset, smooth, rel_height, x_max)
+    if found is None:
         return float("nan")
-    sw = s[idx]
-    threshold = rel_height * np.max(sw)
-    for i in range(1, sw.size - 1):
-        if sw[i] >= sw[i - 1] and sw[i] > sw[i + 1] and sw[i] >= threshold:
-            return float(x[idx[i]] - x_onset)
-    return float("nan")
+    xs, sw, ip = found
+    level = edge_frac * sw[ip]
+    below = np.flatnonzero(sw[: ip + 1] < level)
+    if below.size == 0:  # SI is already above the level at x_onset: no edge inside the window
+        return float("nan")
+    j = below[-1]  # last point below the level before the peak; the crossing lies between j and j + 1
+    frac = (level - sw[j]) / (sw[j + 1] - sw[j])
+    return float(xs[j] + frac * (xs[j + 1] - xs[j]) - x_onset)
 
 
 # --- fits and intervals ---------------------------------------------------------------------------------------
@@ -107,22 +140,30 @@ def fit_power_law(eps, d):
 
 
 def onset_exponent(x, si_curves, eps, x_onset: float, smooth: float, rel_height: float = 0.5,
-                   x_max: float | None = None, n_boot: int = 2000, seed: int = 0) -> dict:
+                   x_max: float | None = None, n_boot: int = 2000, seed: int = 0,
+                   method: str = "peak", edge_frac: float = 0.5) -> dict:
     """Onset exponent from SI curves with a bootstrap over disorder seeds.
 
     In:  si_curves (n_eps, n_seeds, nx): SI(x) per ε and seed, with the SAME seeds at every ε.
-         d_c(ε) is the first-caustic distance of the seed-averaged SI.
+         d_c(ε) is, for method "peak", the first-caustic distance of the seed-averaged SI; for method "edge",
+         the rising-edge distance at edge_frac of the first-peak height (rising_edge_distance).
     Out: dict with slope, intercept, d_c (n_eps,), ci95 (lo, hi) for the slope, n_boot_valid.
     Bootstrap: resample seeds with replacement, using the same resampled seeds for every ε (the seed is the
     unit, and landscapes are shared across ε), then refit. Resamples where any d_c is NaN are dropped and
     counted; a low n_boot_valid means the domain is too short for some ε.
     """
+    if method not in ("peak", "edge"):
+        raise ValueError(f"method must be 'peak' or 'edge', got {method!r}")
     si_curves = np.asarray(si_curves, float)
     n_eps, n_seeds, _ = si_curves.shape
 
+    def one(curve):
+        if method == "peak":
+            return first_caustic_distance(x, curve, x_onset, smooth, rel_height, x_max)
+        return rising_edge_distance(x, curve, x_onset, smooth, edge_frac, rel_height, x_max)
+
     def d_of(curves):
-        return np.array([first_caustic_distance(x, curves[e].mean(axis=0), x_onset, smooth, rel_height, x_max)
-                         for e in range(n_eps)])
+        return np.array([one(curves[e].mean(axis=0)) for e in range(n_eps)])
 
     d_c = d_of(si_curves)
     slope, intercept = fit_power_law(eps, d_c) if np.all(np.isfinite(d_c)) else (float("nan"), float("nan"))
@@ -136,6 +177,28 @@ def onset_exponent(x, si_curves, eps, x_onset: float, smooth: float, rel_height:
     lo, hi = (np.percentile(boot, [2.5, 97.5]) if boot else (float("nan"), float("nan")))
     return {"slope": slope, "intercept": intercept, "d_c": d_c, "ci95": (float(lo), float(hi)),
             "n_boot_valid": len(boot)}
+
+
+def collapse_residual(x, si_mean, d_c, x_onset: float, n_grid: int = 200) -> dict:
+    """How well the seed-averaged SI curves fall on one curve when distance is scaled by d_c(ε).
+
+    In:  x (nx,), si_mean (n_eps, nx), d_c (n_eps,) in x units, x_onset.
+    Out: dict with u (n_grid,) = (x − x_onset)/d_c on a shared grid, curves (n_eps, n_grid) resampled onto it,
+         and residual = rms over u and ε of (curve − mean over ε) divided by the rms of the mean curve.
+    The grid runs from 0 to the largest u that every ε reaches inside the data, so no curve is extrapolated.
+    Residual 0 means a perfect collapse (one self-similar shape); a fixed-width peak gives a larger value.
+    """
+    x = np.asarray(x, float)
+    si_mean = np.asarray(si_mean, float)
+    d_c = np.asarray(d_c, float)
+    if not np.all(np.isfinite(d_c)):
+        return {"u": np.array([]), "curves": np.empty((len(d_c), 0)), "residual": float("nan")}
+    u_max = float(np.min((x[-1] - x_onset) / d_c))
+    u = np.linspace(0.0, u_max, n_grid)
+    curves = np.stack([np.interp(x_onset + u * d, x, si_mean[e]) for e, d in enumerate(d_c)])
+    mean = curves.mean(axis=0)
+    residual = float(np.sqrt(np.mean((curves - mean) ** 2)) / np.sqrt(np.mean(mean**2)))
+    return {"u": u, "curves": curves, "residual": residual}
 
 
 def bootstrap_ci(samples, stat=np.mean, n_boot: int = 10_000, seed: int = 0, level: float = 0.95):

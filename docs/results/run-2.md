@@ -61,7 +61,7 @@ Which regime the real data are in is unknown until the pilot run.
 | 1 | tests/test_states.py | Expected zero left-moving weight for the front | Failed at 5e-23: the Gaussian really has a kx < 0 tail | Threshold 1e-20 |
 | 2 | src/dirac/plotting.py | 256-entry diverging map has no entry at 0.5 | V = 0 drawn faintly red | N = 257 |
 | 3 | tests/test_plotting.py | Read the centred title slot | Found no titles (style left-aligns them) | `get_title(loc="left")` |
-| 4 | src/dirac/diagnostics.py | Onset estimator biased for broad SI peaks on a rising background | Slope −0.653, CI excludes −2/3 on synthetic data | Not fixed: recorded as strict xfail; decide after the pilot |
+| 4 | src/dirac/diagnostics.py | Onset estimator biased for broad SI peaks on a rising background | Slope −0.653, CI excludes −2/3 on synthetic data | Not fixed in the first-peak estimator: recorded as strict xfail. On 2026-11-24 an edge estimator and a collapse check were added (see Estimator choice) |
 
 ## Method improvements (for you to decide after the pilot)
 
@@ -70,6 +70,28 @@ If the pilot's SI peak is broad (width ≳ d_c/3) with a sloping background, cho
 2. Locate the peak of SI minus a smooth background fit.
 3. Measure Mattheakis's own observable, the mean first ray caustic, by ray tracing on the same landscapes.
 Each must pass the synthetic known-answer table above before it is used.
+
+## Estimator choice (2026-11-24, before any sweep)
+
+Primary estimator: **rising edge**, d_c = distance where the seed-averaged SI first reaches 0.5 × its first-peak height,
+smoothing 0.5 λ (was 2.5 λ). Secondary, always reported: first-peak position. Diagnostic: collapse residual of SI against
+(x − onset)/d_c. All from synthetic known-answer sweeps (production geometry, 10 seeds, 5 ε, true exponent −2/3);
+`tests/test_edge_estimator.py`.
+
+| Curves | Estimator (smoothing) | Slope [95% CI] | Contains −2/3 | Collapse residual |
+|---|---|---|---|---|
+| scaling (width ∝ d_c), bg | edge (0.5 λ) | −0.668 [−0.671, −0.665] | yes | 0.008 |
+| scaling, bg | edge (2.5 λ) | −0.724 [−0.728, −0.721] | **no** | n/a |
+| scaling, bg | peak (2.5 λ) | −0.661 [−0.669, −0.658] | yes | n/a |
+| fixed 10 λ width, bg | edge (0.5 λ) | −1.012 | **no** | 0.169 |
+| fixed 10 λ width, bg | peak (0.5 λ) | −0.666 | yes | 0.075 |
+
+- Edge is unbiased when SI keeps one shape and stretches with d_c, but only with smoothing below the peak width.
+- Edge fails badly (−1.0) when the peak width does not scale with d_c. Peak is fine there. The two fail in
+  complementary regimes, so the collapse residual decides: scaling < 0.03, fixed-width > 0.06 on synthetic data.
+- If the real collapse residual is large, no single estimator is trustworthy: report that, with both slopes.
+- Pilot (ε = 0.05, seed 1000, real SI): edge 27.6–28.1 λ and peak 35.0–36.4 λ for smoothing 0.25–2.5 λ. Stable in smoothing.
+- Caveat: the synthetic curves are mine, not physics. They show what each estimator does under two assumptions, not which holds.
 
 ## Suggested order of work
 

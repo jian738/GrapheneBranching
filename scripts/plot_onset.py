@@ -18,8 +18,8 @@ sys.path.insert(0, str(ROOT / "src"))  # run from a checkout without installing 
 
 from dirac.build import load_sweep  # noqa: E402
 from dirac.config import load_config, save_params  # noqa: E402
-from dirac.diagnostics import onset_exponent  # noqa: E402
-from dirac.plotting import plot_onset  # noqa: E402
+from dirac.diagnostics import collapse_residual, onset_exponent  # noqa: E402
+from dirac.plotting import plot_collapse, plot_onset  # noqa: E402
 
 
 def main() -> None:
@@ -34,16 +34,27 @@ def main() -> None:
     if sweep["missing"]:
         sys.exit(f"{len(sweep['missing'])} sweep runs missing, e.g. {sweep['missing'][0]}; finish onset_sweep.py")
     an, d = cfg["analysis"], cfg["disorder"]
-    fit = onset_exponent(sweep["x"], sweep["si"], sweep["eps"], d["x_on"], an["smooth"], an["rel_height"],
-                         an["x_max"], an["n_boot"], an["boot_seed"])
+    def run(method):
+        return onset_exponent(sweep["x"], sweep["si"], sweep["eps"], d["x_on"], an["smooth"], an["rel_height"],
+                              an["x_max"], an["n_boot"], an["boot_seed"], method=method,
+                              edge_frac=an.get("edge_frac", 0.5))
+
+    primary = an.get("estimator", "peak")  # chosen and recorded before any sweep was seen
+    fit = run(primary)
+    other = run("peak" if primary == "edge" else "edge")  # secondary: reported, never swapped in after the fact
+    si_mean = np.nanmean(sweep["si"], axis=1)
+    coll = collapse_residual(sweep["x"], si_mean, fit["d_c"], d["x_on"])["residual"]
     lam = 2 * np.pi / cfg["physics"]["k0"]
     lo, hi = fit["ci95"]
     consistent = bool(lo <= -2 / 3 <= hi)
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    plot_onset(sweep["x"], np.nanmean(sweep["si"], axis=1), sweep["eps"], fit, cfg).savefig(out)
-    extra = {"slope": fit["slope"], "ci95": fit["ci95"], "n_boot_valid": fit["n_boot_valid"],
+    plot_onset(sweep["x"], si_mean, sweep["eps"], fit, cfg).savefig(out)
+    coll_out = out.with_name(out.stem + "_collapse.png")
+    plot_collapse(sweep["x"], si_mean, sweep["eps"], fit["d_c"], cfg, coll).savefig(coll_out)
+    extra = {"estimator": primary, "collapse_residual": coll, "secondary_slope": other["slope"],
+             "secondary_ci95": other["ci95"], "slope": fit["slope"], "ci95": fit["ci95"], "n_boot_valid": fit["n_boot_valid"],
              "d_c_lam": fit["d_c"] / lam, "eps": sweep["eps"], "seeds": sweep["seeds"],
              "ci_contains_minus_two_thirds": consistent, "runs_dir": args.runs}
     save_params(out, cfg, extra)
@@ -53,11 +64,14 @@ def main() -> None:
 
     for ep, dc in zip(sweep["eps"], fit["d_c"] / lam):
         print(f"eps = {ep:<6g} d_c = {dc:.1f} λ")
+    print(f"estimator = {primary}; collapse residual = {coll:.3f} (synthetic: scaling < 0.03, fixed-width > 0.06)")
+    print(f"secondary ({'peak' if primary == 'edge' else 'edge'}): slope = {other['slope']:.3f}, "
+          f"95% CI [{other['ci95'][0]:.3f}, {other['ci95'][1]:.3f}]")
     print(f"slope = {fit['slope']:.3f}, 95% CI [{lo:.3f}, {hi:.3f}] "
           f"({fit['n_boot_valid']}/{an['n_boot']} valid resamples)")
     print("CI contains -2/3: consistent with Kaplan / Mattheakis et al." if consistent
           else "CI excludes -2/3: NOT consistent; report it, do not tune (see plan, Phase 2)")
-    print(f"figure: {out}\ncsv:    {csv}")
+    print(f"figure: {out}\ncollapse: {coll_out}\ncsv:    {csv}")
 
 
 if __name__ == "__main__":

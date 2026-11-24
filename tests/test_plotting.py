@@ -5,8 +5,8 @@ from matplotlib.colors import to_hex
 
 from dirac.build import branching_fields, grid_from_config
 from dirac.diagnostics import branch_entropy, scintillation_index
-from dirac.plotting import (ORDINAL_RAMP, SURFACE, diverging_cmap, ordinal_colors, plot_branching, plot_onset,
-                            sequential_cmap)
+from dirac.plotting import (ORDINAL_RAMP, SURFACE, diverging_cmap, ordinal_colors, plot_branching, plot_collapse,
+                            plot_onset, sequential_cmap)
 
 
 def _synthetic_result(cfg, rng):
@@ -45,3 +45,12 @@ def test_plot_onset_draws_with_and_without_fit(quick_cfg, rng, tmp_path):
     fit_nan = {"d_c": np.array([np.nan, 20.0]), "slope": np.nan, "intercept": np.nan, "ci95": (np.nan, np.nan)}
     plot_onset(x, si, eps, fit_nan, quick_cfg).savefig(tmp_path / "onset_nan.png")
     assert (tmp_path / "onset.png").stat().st_size > 10_000
+
+
+def test_plot_collapse_draws_and_saves(quick_cfg, tmp_path):
+    x0 = quick_cfg["disorder"]["x_on"]
+    x = np.linspace(0, x0 + 300, 400)
+    d_c = np.array([120.0, 80.0])
+    si = np.stack([np.exp(-(((x - x0) / d - 1) / 0.4) ** 2) for d in d_c])
+    plot_collapse(x, si, np.array([0.05, 0.1]), d_c, quick_cfg, 0.01).savefig(tmp_path / "collapse.png")
+    assert (tmp_path / "collapse.png").stat().st_size > 5_000

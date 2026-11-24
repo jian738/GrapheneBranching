@@ -38,7 +38,9 @@ base_seed = 1000
 n_seeds = 10                                  # the same 10 landscapes at every ε (common random numbers)
 
 [analysis]
-smooth_lam = 2.5       # ξ/2 Gaussian smoothing of SI(x) before peak finding
+smooth_lam = 0.5       # Gaussian smoothing of SI(x); 0.5 λ because 2.5 λ biased the edge estimator on synthetic data (run-2.md)
+estimator = "edge"     # d_c = where SI first reaches edge_frac of its first-peak height; "peak" = first-peak position
+edge_frac = 0.5
 rel_height = 0.5       # the first local max must reach half the largest SI (skips noise wiggles)
 x_max_lam = 149.0      # analysis window ends 3σx before x_off, where the fluence is incomplete
 n_boot = 2000          # bootstrap resamples of seeds for the exponent CI
