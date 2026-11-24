@@ -1,0 +1,95 @@
+{
+  "figure": "branched_flow_eps0.0500_seed1000.png",
+  "config": {
+    "physics": {
+      "k0": 1.0
+    },
+    "grid": {
+      "nx": 1323,
+      "ny": 405,
+      "dx_lam": 0.125,
+      "dx": 0.7853981633974483
+    },
+    "time": {
+      "dt": 0.2
+    },
+    "front": {
+      "x0_lam": 17.0,
+      "sigma_x_lam": 3.0,
+      "x0": 106.81415022205297,
+      "sigma_x": 18.84955592153876
+    },
+    "disorder": {
+      "xi_lam": 5.0,
+      "eps": 0.05,
+      "seed": 1000,
+      "x_on_lam": 26.0,
+      "x_off_lam": 158.0,
+      "ramp_lam": 2.0,
+      "xi": 31.41592653589793,
+      "x_on": 163.36281798666926,
+      "x_off": 992.7432785343747,
+      "ramp": 12.566370614359172
+    },
+    "absorber": {
+      "width_lam": 5.0,
+      "strength": 0.3,
+      "width": 31.41592653589793
+    },
+    "run": {
+      "duration_lam": 141.0,
+      "snapshot_lam": [
+        35.0,
+        70.0,
+        105.0,
+        140.0
+      ],
+      "duration": 885.9291283123216,
+      "snapshot": [
+        219.9114857512855,
+        439.822971502571,
+        659.7344572538566,
+        879.645943005142
+      ]
+    },
+    "sweep": {
+      "eps": [
+        0.05,
+        0.059,
+        0.071,
+        0.084,
+        0.1
+      ],
+      "base_seed": 1000,
+      "n_seeds": 10
+    },
+    "analysis": {
+      "smooth_lam": 2.5,
+      "rel_height": 0.5,
+      "x_max_lam": 149.0,
+      "n_boot": 2000,
+      "boot_seed": 0,
+      "smooth": 15.707963267948966,
+      "x_max": 936.1946107697584
+    },
+    "_source": "/Users/jianwang/Projects/CHEM242_Graphene_Branching/configs/branching.toml"
+  },
+  "extra": {
+    "eps": 0.05,
+    "seed": 1000,
+    "cli_override": false,
+    "d_c_lam": 36.375,
+    "final_norm": 0.9866513296682916,
+    "runtime_s": 83.83945362491067,
+    "n_steps": 4430,
+    "raw_file": "/Users/jianwang/Projects/CHEM242_Graphene_Branching/runs/branching/eps0.0500_seed1000.npz"
+  },
+  "git_revision": "e33cf0e-dirty",
+  "versions": {
+    "python": "3.11.15",
+    "numpy": "1.26.4",
+    "scipy": "1.16.3",
+    "matplotlib": "3.11.0"
+  },
+  "created_utc": "2026-11-24T19:16:54+00:00"
+}

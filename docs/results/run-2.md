@@ -29,11 +29,10 @@ Which regime the real data are in is unknown until the pilot run.
 
 | # | Question | Prediction | Measured |
 |---|---|---|---|
-| 1 | Does the SI peak at ε = 0.05 fall inside the 123 λ analysis window? | | |
-| 2 | Where does SI peak at ε = 0.1, in λ after the disorder onset? | | |
-| 3 | Fitted onset exponent (and is −2/3 inside its CI)? | | |
-| 4 | After the peak, does SI settle near 1 (speckle) or stay above it? | | |
-
+| 1 | Does the SI peak at ε = 0.05 fall inside the 123 λ analysis window? | Yes, at about 74 λ (range 37–110 λ for C = 1–3). It is inside but with limited margin: if the real prefactor is above about 3, the peak moves out of the window. Reason: the first-caustic distance scales as ξ · ε^(−2/3), with ξ = 5 λ and ε^(−2/3) = 7.4. |  Pilot (ε = 0.05, seed 1000): yes. First SI peak d_c = 36.4 λ after onset, about half the predicted 74 λ. Max SI in window 1.84. |
+| 2 | Where does SI peak at ε = 0.1, in λ after the disorder onset? | About 46 λ (range 23–70 λ). Same scaling, with ε^(−2/3) = 4.6. The ε = 0.05 peak should be 2^(2/3) ≈ 1.59× farther out. | |
+| 3 | Fitted onset exponent (and is −2/3 inside its CI)? | Exponent ≈ −0.67, with −2/3 inside the CI. Expect a wide CI (roughly ±0.2–0.3): the sweep covers only a factor of 2 in ε, so −2/3 and the single-lens alternative −1/2 differ by only ~12% in peak position (1.59 vs 1.41 between the ends). | |
+| 4 | After the peak, does SI settle near 1 (speckle) or stay above it? | Stays above 1 within the window. At ε = 0.1 the window is only about 2.7 branching lengths, which is too short for branches to overlap into speckle. |  Pilot: no. SI falls to about 1 by 85 λ after onset, then oscillates 0.7–1.4 and ends near 0.65, below 1 (one seed, ε = 0.05 only). |
 ## Walkthrough
 
 - `potentials.gaussian_random_potential`: white noise filtered by exp(−k²ξ²/4), so ⟨V(r)V(0)⟩ = V_rms² exp(−r²/2ξ²).
