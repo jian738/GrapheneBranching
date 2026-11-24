@@ -49,7 +49,16 @@ def kinetic_step(kx, ky, dt):
     - the upper-cone spinor states.upper_cone_spinor(kx, ky) picks up the phase exp(−i|k|dt).
     Use your closed form from A5. Do not call expm/eigh here: the tests use expm as the independent check.
     """
-    raise NotImplementedError("kinetic_step is written by hand (derivation A5); see its docstring")
+    k = np.hypot(kx, ky)
+    c = np.cos(k * dt)
+    # s = sin(|k| dt)/|k|. np.sinc(x) = sin(πx)/(πx) is 1 at x = 0, so the k = 0 point needs no division.
+    s = dt * np.sinc(k * dt / np.pi)
+    U = np.empty((2, 2) + kx.shape, dtype=np.complex128)
+    U[0, 0] = c
+    U[1, 1] = c
+    U[0, 1] = -1j * s * (kx - 1j * ky)
+    U[1, 0] = -1j * s * (kx + 1j * ky)
+    return U
 
 
 def position_matrices(V, Ax, Ay, W, tau) -> np.ndarray:
