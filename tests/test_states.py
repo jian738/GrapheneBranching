@@ -95,3 +95,15 @@ def test_lower_cone_state_moves_backwards(grid, packet):
     v_up, v_low = np.array(expected_velocity(packet, grid)), np.array(expected_velocity(flipped, grid))
     assert np.max(np.abs(v_low + v_up)) < 1e-12
     assert band_weights(flipped, grid)[0] < 1e-28
+
+
+def test_directional_weights_known_cases(grid, front):
+    from dirac.states import directional_weights
+
+    right, left = directional_weights(front, grid)
+    # The k-space Gaussian has a genuine tail at kx < 0, ≈ exp(−2(k0σx)²) ≈ 5e-20 per mode, so a few e-23
+    # of the front really moves left; first written as < 1e-28, which is below what the state contains.
+    assert abs(right - 1) < 1e-12 and left < 1e-20
+    lower_cone_front = np.einsum("ab,byx->ayx", SZ, front)  # same kx > 0, lower cone: moves in −x
+    right, left = directional_weights(lower_cone_front, grid)
+    assert right < 1e-20 and abs(left - 1) < 1e-12

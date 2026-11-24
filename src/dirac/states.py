@@ -104,6 +104,21 @@ def centroid(psi: np.ndarray, g: Grid):
     return float((w * g.X).sum() / total), float((w * g.Y).sum() / total)
 
 
+def directional_weights(psi: np.ndarray, g: Grid):
+    """Weights moving in +x and in −x: (w_right, w_left).
+
+    Upper-cone parts move along +k̂ and lower-cone parts along −k̂, so right-moving = upper with kx > 0 plus lower
+    with kx < 0. Modes with kx = 0 count in neither, so w_right + w_left ≤ norm2(psi). Used to separate
+    reflected from transmitted weight (e.g. at an absorbing layer) without masking in real space.
+    """
+    _, _, c_up, c_low = _cone_coefficients(psi, g)
+    scale = g.dA / (g.nx * g.ny)
+    up, low = np.abs(c_up) ** 2, np.abs(c_low) ** 2
+    right = np.sum(up[g.KX > 0]) + np.sum(low[g.KX < 0])
+    left = np.sum(up[g.KX < 0]) + np.sum(low[g.KX > 0])
+    return float(right * scale), float(left * scale)
+
+
 def expected_velocity(psi: np.ndarray, g: Grid):
     """Zitterbewegung-free group velocity (v_F = 1): upper-cone parts move along +k̂, lower-cone parts along −k̂.
 

@@ -1,0 +1,93 @@
+"""Assemble runs from a config: one source of truth for the geometry shared by every script and test.
+
+Config sections used: [physics] k0; [grid] nx, ny, dx; [time] dt; [front] x0, sigma_x; [disorder] xi, eps, seed,
+x_on, x_off, ramp; [absorber] width, strength; [run] duration, snapshot; [sweep] base_seed, n_seeds.
+Lengths and times are in code units after load_config (v_F = 1, so a time equals the distance travelled).
+"""
+from __future__ import annotations
+
+import time
+
+import numpy as np
+
+from .diagnostics import DensitySnapshots, FluenceAccumulator, branch_entropy, scintillation_index
+from .grid import Grid, make_grid, norm2
+from .potentials import absorbing_layer, gaussian_random_potential, smooth_window_x
+from .propagate import StrangStepper, propagate
+from .states import gaussian_front
+
+
+def grid_from_config(cfg: dict) -> Grid:
+    """Grid from [grid] nx, ny, dx."""
+    g = cfg["grid"]
+    return make_grid(g["nx"], g["ny"], g["dx"])
+
+
+def sweep_seeds(cfg: dict) -> list[int]:
+    """Disorder seeds base_seed, base_seed + 1, ... from [sweep]; the same list is used at every ε."""
+    s = cfg["sweep"]
+    return [int(s["base_seed"]) + i for i in range(int(s["n_seeds"]))]
+
+
+def branching_fields(cfg: dict, g: Grid, eps: float, seed: int) -> dict:
+    """Potential, absorber and disorder window for one realization.
+
+    Out: dict with V (ny, nx) = random potential with V_rms = eps·E (E = v_F k0) times the x-window,
+         W (ny, nx) absorber, window (nx,).
+    Raises ValueError if the disorder window overlaps an absorbing layer (absorption breaks reversibility and
+    disorder inside the layer would make the layer reflect).
+    """
+    d, a = cfg["disorder"], cfg["absorber"]
+    x_start, x_end = g.x[0] + a["width"], g.x[0] + g.Lx - a["width"]
+    if d["x_on"] < x_start or d["x_off"] > x_end:
+        raise ValueError(f"disorder window [{d['x_on']:.1f}, {d['x_off']:.1f}] overlaps the absorbers "
+                         f"(free region [{x_start:.1f}, {x_end:.1f}])")
+    energy = cfg["physics"]["k0"]  # E = v_F k0 with v_F = 1
+    window = smooth_window_x(g, d["x_on"], d["x_off"], d["ramp"])
+    V = gaussian_random_potential(g, d["xi"], eps * energy, seed) * window
+    W = absorbing_layer(g, a["width"], a["strength"])
+    return {"V": V, "W": W, "window": window}
+
+
+def branching_steps(cfg: dict) -> tuple[int, list[int]]:
+    """Number of steps for [run] duration and the step numbers of the [run] snapshot times."""
+    dt = cfg["time"]["dt"]
+    n_steps = int(round(cfg["run"]["duration"] / dt))
+    snapshots = [int(round(t / dt)) for t in cfg["run"].get("snapshot", [])]
+    if any(s < 1 or s > n_steps for s in snapshots):
+        raise ValueError("snapshot times must lie within the run duration")
+    return n_steps, snapshots
+
+
+def build_branching_run(cfg: dict, eps: float, seed: int) -> dict:
+    """Grid, fields, initial front and stepper for one branching run. Needs the hand-written kinetic_step."""
+    g = grid_from_config(cfg)
+    fields = branching_fields(cfg, g, eps, seed)
+    f = cfg["front"]
+    psi0 = gaussian_front(g, f["x0"], f["sigma_x"], cfg["physics"]["k0"])
+    stepper = StrangStepper(g, fields["V"], 0.0, 0.0, fields["W"], cfg["time"]["dt"])
+    n_steps, snapshots = branching_steps(cfg)
+    return {"grid": g, "fields": fields, "psi0": psi0, "stepper": stepper, "n_steps": n_steps,
+            "snapshot_steps": snapshots}
+
+
+def run_branching(cfg: dict, eps: float, seed: int) -> dict:
+    """Propagate the front through one disorder realization and measure the flow.
+
+    Out: dict with x, y, V, fluence (ny, nx), frames {step: |ψ|²}, si (nx,) and entropy (nx,) of the fluence
+         across y, n_steps, dt, final_norm, runtime_s, eps, seed.
+    """
+    run = build_branching_run(cfg, eps, seed)
+    g, dt = run["grid"], cfg["time"]["dt"]
+    fluence = FluenceAccumulator(g, dt)
+    frames = DensitySnapshots(run["snapshot_steps"])
+    t0 = time.perf_counter()
+    psi = propagate(run["psi0"], run["stepper"], run["n_steps"], observers=[fluence, frames])
+    runtime = time.perf_counter() - t0
+    return {
+        "x": np.array(g.x), "y": np.array(g.y), "V": run["fields"]["V"],
+        "fluence": fluence.fluence, "frames": frames.frames,
+        "si": scintillation_index(fluence.fluence), "entropy": branch_entropy(fluence.fluence),
+        "n_steps": run["n_steps"], "dt": dt, "final_norm": norm2(psi, g), "runtime_s": runtime,
+        "eps": float(eps), "seed": int(seed),
+    }

@@ -4,8 +4,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from dirac.build import grid_from_config
 from dirac.config import load_config
-from dirac.grid import make_grid
 from dirac.potentials import gaussian_bump
 from dirac.states import gaussian_front, gaussian_packet
 
@@ -20,8 +20,7 @@ def quick_cfg():
 
 @pytest.fixture
 def grid(quick_cfg):
-    g = quick_cfg["grid"]
-    return make_grid(g["nx"], g["ny"], g["dx"])
+    return grid_from_config(quick_cfg)
 
 
 @pytest.fixture

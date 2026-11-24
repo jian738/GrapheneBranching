@@ -1,0 +1,45 @@
+# Phase 2: branched flow. Used by branched_flow_maps.py (one run), onset_sweep.py and plot_onset.py.
+# Lengths with suffix _lam are in wavelengths λ = 2π/k0. One file so the maps and the sweep share one geometry.
+
+[physics]
+k0 = 1.0               # E = v_F k0 = 1, so V_rms = ε in code units
+
+[grid]
+nx = 1323              # 3^3·7^2, odd; 165 λ: absorbers 2 × 5 λ, launch 26 λ, disorder 132 λ ≈ 2 × the rough d_c estimate at ε = 0.05 (≈ 63 λ). The pilot run checks this.
+ny = 405               # 3^4·5, odd; 50.6 λ ≈ 10 ξ, so each x has ~10 independent correlation lengths in the y-average
+dx_lam = 0.125         # 8 points per λ (CLAUDE.md minimum)
+
+[time]
+dt = 0.2               # ~31 steps per wave period; set by the Phase 1 convergence test
+
+[front]                # y-uniform plane front on the upper cone
+x0_lam = 17.0          # 4σx clear of the left absorber
+sigma_x_lam = 3.0      # energy spread 1/(2σx k0) ≈ 3%, so the fluence ≈ the stationary flow at one energy
+
+[disorder]
+xi_lam = 5.0           # CLAUDE.md: ~5 λ, so ξ ≫ λ (ray / branched-flow regime)
+eps = 0.05             # V_rms/E for a single run: the weakest sweep value, i.e. the longest onset distance (pilot)
+seed = 1000            # single-run seed (the first sweep seed)
+x_on_lam = 26.0        # disorder starts 3σx after the launch point; onset distances are measured from here
+x_off_lam = 158.0      # and ends before the right absorber (which starts at 160.4 λ)
+ramp_lam = 2.0         # raised-cosine switch-on, smooth on the scale of λ so it does not reflect
+
+[absorber]
+width_lam = 5.0        # quadratic ramp over 5 λ at each end; gentle per wavelength to keep reflection small
+strength = 0.3         # survival through the double layer exp(−4·W0·L/3) ≈ 3e-6
+
+[run]
+duration_lam = 141.0                          # front centre travels from x0 to x_off
+snapshot_lam = [35.0, 70.0, 105.0, 140.0]     # |ψ|² frames for the branch picture
+
+[sweep]
+eps = [0.05, 0.059, 0.071, 0.084, 0.1]        # log-spaced inside CLAUDE.md's [0.05, 0.1]
+base_seed = 1000
+n_seeds = 10                                  # the same 10 landscapes at every ε (common random numbers)
+
+[analysis]
+smooth_lam = 2.5       # ξ/2 Gaussian smoothing of SI(x) before peak finding
+rel_height = 0.5       # the first local max must reach half the largest SI (skips noise wiggles)
+x_max_lam = 149.0      # analysis window ends 3σx before x_off, where the fluence is incomplete
+n_boot = 2000          # bootstrap resamples of seeds for the exponent CI
+boot_seed = 0

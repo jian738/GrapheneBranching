@@ -32,3 +32,33 @@ height = 0.1         # units of E = v_F k0, the strong end of the proposal's V_r
 [constant_A]         # uniform vector potential for the second convergence test: no field, but [σ·p, σ·A] ≠ 0
 Ax = 0.0
 Ay = 0.2             # units of k0
+
+# --- small branching geometry for the run-assembly tests (same section names as configs/branching.toml) ---
+
+[disorder]
+xi_lam = 1.0           # ≈ 6 correlation lengths across the disorder region of this small box
+eps = 0.1
+seed = 7
+x_on_lam = 8.5         # 3σx after the front at 6 λ
+x_off_lam = 14.5       # before the right absorber (starts at 14.875 λ)
+ramp_lam = 0.5
+
+[absorber]
+width_lam = 2.0        # narrower than production (5 λ) to fit the small box
+strength = 1.0         # survival through the double layer exp(−4·W0·L/3) ≈ 5e-8
+
+[run]
+duration_lam = 8.0
+snapshot_lam = [4.0, 8.0]
+
+[sweep]
+eps = [0.05, 0.1]
+base_seed = 7
+n_seeds = 2
+
+[analysis]
+smooth_lam = 0.5
+rel_height = 0.5
+x_max_lam = 12.25
+n_boot = 50
+boot_seed = 0
