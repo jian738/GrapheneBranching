@@ -20,10 +20,9 @@ Not yet run (need the stub): norm conservation, speed, upper-cone, dt-convergenc
 
 | # | Question | Prediction | Measured |
 |---|---|---|---|
-| 1 | Norm error \|‖ψ‖² − 1\| after 1000 free steps | | |
-| 2 | Centroid speed of the 30° packet: exactly 1, or less? Why? | | |
-| 3 | Error ratio when dt is halved (bump potential) | | |
-
+| 1 | Norm error \|‖ψ‖² − 1\| after 1000 free steps | ~1e-14 (plausible range 1e-15 to 1e-13). U is exactly unitary, so the only source is complex128 rounding (ε ≈ 1.1e-16 per operation) in the two FFTs and the 2×2 multiply each step. If the errors are random they grow like √N, giving √1000 · ~3e-16 ≈ 1e-14. If they all push the same way they grow like N, giving up to ~1e-13. Either way it is far below the 1e-10 test threshold. | |
+| 2 | Centroid speed of the 30° packet: exactly 1, or less? Why? | Less than 1, by a small amount, directed along 30°. Each plane-wave component moves at speed exactly 1 along its own k̂. The packet has a spread of k, so its components point in slightly different directions. The centroid velocity is the weighted average ⟨k̂⟩, and an average of unit vectors with different directions is shorter than 1. For a narrow packet the deficit is about ⟨δθ²⟩/2, where δθ is the angular spread. It should match ⟨k̂⟩ to ~1e-8 because free propagation is exact. | |
+| 3 | Error ratio when dt is halved (bump potential) | ≈ 4.0 (within about 3.9–4.1). Strang splitting has a global error of O(dt²), so halving dt divides the error by 2² = 4. A finite dt adds a small higher-order correction, so the measured value won't be exactly 4. | |
 ## Walkthrough
 
 - `grid.make_grid` refuses even sizes. On an odd grid every k has an exact −k partner (tested bit for bit),
