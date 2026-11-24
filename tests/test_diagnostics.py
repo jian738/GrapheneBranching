@@ -133,3 +133,24 @@ def test_bootstrap_ci_covers_mean_with_expected_width(rng):
     lo, hi = bootstrap_ci(samples, n_boot=4000, seed=3)
     assert lo < samples.mean() < hi
     assert hi - lo == pytest.approx(2 * 1.96 * 2.0 / np.sqrt(400), rel=0.15)
+
+
+@pytest.mark.xfail(strict=True, reason="Known limitation (found 2026-11-23): with a broad SI peak (10 λ vs d_c ≈ 20–30 λ) "
+                   "on a rising background, the first-peak estimator flattens the slope (−0.653, CI excludes −2/3). "
+                   "Narrow peaks or a flat background are unbiased. Estimator choice is pending the pilot run.")
+def test_onset_estimator_unbiased_for_broad_peak_on_rising_background():
+    lam = 2 * np.pi
+    x = np.arange(0, 160 * lam, 0.785)
+    eps = np.array([0.05, 0.059, 0.071, 0.084, 0.1])
+    rng = np.random.default_rng(0)
+    curves = np.empty((eps.size, 10, x.size))
+    for s in range(10):
+        jitter = 1 + 0.08 * rng.standard_normal()
+        for e, ep in enumerate(eps):
+            xp = 26 * lam + 30 * lam * (ep / 0.05) ** (-2 / 3) * jitter
+            background = 1 - np.exp(-np.clip(x - 26 * lam, 0, None) / (20 * lam))
+            curves[e, s] = (3 * np.exp(-((x - xp) / (10 * lam)) ** 2) + background
+                            + 0.05 * rng.standard_normal(x.size))
+    out = onset_exponent(x, curves, eps, x_onset=26 * lam, smooth=2.5 * lam, x_max=149 * lam, n_boot=300, seed=1)
+    lo, hi = out["ci95"]
+    assert lo <= -2 / 3 <= hi

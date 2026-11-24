@@ -91,3 +91,39 @@ def run_branching(cfg: dict, eps: float, seed: int) -> dict:
         "n_steps": run["n_steps"], "dt": dt, "final_norm": norm2(psi, g), "runtime_s": runtime,
         "eps": float(eps), "seed": int(seed),
     }
+
+
+# --- onset-sweep files (one small .npz per (ε, seed), so a multi-hour sweep can resume) ---------------------------
+
+def sweep_run_path(out_dir, eps: float, seed: int):
+    """File name of one sweep run: <out_dir>/eps<ε to 4 decimals>_seed<seed>.npz."""
+    from pathlib import Path
+
+    return Path(out_dir) / f"eps{eps:.4f}_seed{int(seed)}.npz"
+
+
+def save_sweep_run(path, result: dict) -> None:
+    """Save the 1D outputs of run_branching (x, si, entropy, eps, seed, final_norm, runtime_s) to `path`."""
+    np.savez(path, x=result["x"], si=result["si"], entropy=result["entropy"], eps=result["eps"],
+             seed=result["seed"], final_norm=result["final_norm"], runtime_s=result["runtime_s"])
+
+
+def load_sweep(cfg: dict, runs_dir) -> dict:
+    """Collect a sweep in config order. Out: dict with x, si and entropy of shape (n_eps, n_seeds, nx),
+    eps, seeds, final_norm (n_eps, n_seeds), and missing (list of absent files; arrays are NaN there)."""
+    eps_list, seeds = list(cfg["sweep"]["eps"]), sweep_seeds(cfg)
+    x, si, ent, norms, missing = None, None, None, None, []
+    for e, eps in enumerate(eps_list):
+        for s, seed in enumerate(seeds):
+            path = sweep_run_path(runs_dir, eps, seed)
+            if not path.exists():
+                missing.append(str(path))
+                continue
+            with np.load(path) as f:
+                if x is None:
+                    x = f["x"]
+                    shape = (len(eps_list), len(seeds), x.size)
+                    si, ent, norms = np.full(shape, np.nan), np.full(shape, np.nan), np.full(shape[:2], np.nan)
+                si[e, s], ent[e, s], norms[e, s] = f["si"], f["entropy"], f["final_norm"]
+    return {"x": x, "si": si, "entropy": ent, "eps": np.array(eps_list), "seeds": seeds, "final_norm": norms,
+            "missing": missing}

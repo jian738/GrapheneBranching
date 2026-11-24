@@ -83,3 +83,18 @@ def test_run_branching_outputs(quick_cfg):  # ★ needs kinetic_step
     assert np.all(np.isfinite(out["si"][window]))
     assert out["final_norm"] <= 1 + 1e-10  # the absorber can only remove weight
     assert sorted(out["frames"]) == branching_steps(quick_cfg)[1]
+
+
+def test_sweep_files_round_trip_and_report_missing(quick_cfg, tmp_path):
+    from dirac.build import load_sweep, save_sweep_run, sweep_run_path
+
+    x = np.linspace(0, 1, 7)
+    for eps in quick_cfg["sweep"]["eps"]:
+        for seed in sweep_seeds(quick_cfg)[:1]:  # write only the first seed
+            save_sweep_run(sweep_run_path(tmp_path, eps, seed),
+                           {"x": x, "si": eps * np.ones(7), "entropy": np.zeros(7), "eps": eps, "seed": seed,
+                            "final_norm": 0.9, "runtime_s": 1.0})
+    out = load_sweep(quick_cfg, tmp_path)
+    assert out["si"].shape == (2, 2, 7)
+    assert np.all(out["si"][1, 0] == 0.1) and np.all(np.isnan(out["si"][:, 1]))
+    assert len(out["missing"]) == 2 and sweep_run_path(tmp_path, 0.05, 8).name == "eps0.0500_seed8.npz"

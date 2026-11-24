@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased (branch `phase-2`, stacked on `phase-1`)
+
+### Added
+- `potentials`: Gaussian-correlated random potential (exact mean/rms per seed, same landscape at every ε),
+  raised-cosine disorder window, quadratic absorbing layer.
+- `diagnostics`: fluence and snapshot observers; scintillation index and branched-flow entropy validated on known
+  cases; first-caustic finder (NaN when the domain is too short); onset exponent with a seed bootstrap shared
+  across ε; generic bootstrap CI.
+- `build`: run assembly from one config (`configs/branching.toml`), `run_branching`, resumable sweep files.
+- `plotting`: project figure style (dataviz method), branching and onset figures, checked on synthetic renders.
+- `states.directional_weights` (right- vs left-moving weight by cone projection).
+- Scripts `branched_flow_maps.py`, `onset_sweep.py`, `plot_onset.py`; `docs/results/run-2.md`.
+
+### Found
+- On synthetic data with exponent −2/3 built in, the first-peak onset estimator returns −0.653 (CI excludes
+  −2/3) when the SI peak is broad (10 λ) on a rising background; unbiased for narrow peaks or flat background.
+  Recorded as a strict xfail; estimator choice deferred to after the pilot run.
+
 ## Unreleased (branch `phase-1`)
 
 ### Added
