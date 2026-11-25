@@ -135,3 +135,22 @@ Scratch runs, not saved figures.
 Pass: all below 1e-10. The echo is exact to round-off. Guard: `guard_tol` = 1e-9, right-movers forward and left-movers back;
 largest weight seen 1.4e-10, 3.2e-10, 9.4e-11 (under tol; this is the return-leg and artifact floor, not the front).
 Run time 2 m 32 s for 3 seeds.
+
+### Guard diagnostic, seed 1005 (2026-11-25): the direction filter is not reliable
+
+The field sweep stopped at β = 0, seed 1005: right-moving weight 1.02e-9 at forward step 769, above `guard_tol` = 1e-9.
+Scratch run, forward leg, right-edge region.
+
+| Step | Total weight in region | Right-moving part | Left-moving part |
+|---|---|---|---|
+| 100 | 4.1e-15 | 3.2e-11 | 1.5e-11 |
+| 500 | 1.7e-16 | 1.3e-13 | 1.2e-13 |
+| 740 | 3.8e-11 | 2.7e-10 | 2.0e-10 |
+| 769 | 5.2e-11 | 1.0e-9 | 6.9e-10 |
+| 1000 | 1.8e-10 | 1.1e-7 | 7.9e-8 |
+| 1131 | 1.4e-10 | 3.1e-7 | 2.2e-7 |
+
+- Once the wrapped weight arrives, both directional parts grow to 2000× the true total (3.1e-7 against 1.4e-10) and cancel in the
+  sum. The sharp kx = 0 cut is the cause; the floor is not about 1e-11 as I wrote above, it scales with the weight near the cut.
+- The plain total weight stays at or below 3.2e-10 on all four seeds seen (1000–1002 and 1005).
+- Consequence: the direction-aware guard cannot be fixed by a tolerance. `guard_tol` = 1e-9 passed seeds 1000–1004 and failed 1005.
