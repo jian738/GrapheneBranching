@@ -39,7 +39,7 @@ strength = 0.0         # NO absorber for the echo (decision 2026-11-25, run-3.md
 travel_lam = 36.0      # distance covered per leg; the centre ends 26 λ = 17σ from the right layer
 base_seed = 1000
 n_seeds = 3
-guard_tol = 1e-9      # right-edge guard, right-movers forward / left-movers back (decision 2026-11-25): the direction filter has a ~1e-11 artifact floor, see run-3.md
+guard_tol = 1e-8      # plain total-weight guard on the RIGHT edge region (decision 2026-11-25): wrapped backscatter reaches ~3e-10, the direction filter is unreliable (run-3.md)
 
 [field]
 # Strip of real magnetic field across the branching region (your choice). x1 = disorder onset; x2 = reversal centre + 2 edge
