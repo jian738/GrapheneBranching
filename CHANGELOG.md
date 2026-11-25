@@ -32,6 +32,7 @@
   `edge_frac = 0.5`, `smooth_lam` 2.5 → 0.5 (validated on synthetic sweeps, see run-2.md).
 
 ### Found
+- Onset sweep (5 ε × 10 seeds): edge slope −0.613 [−0.756, −0.489], peak slope −0.832 [−1.041, −0.494]; both CIs contain −2/3. Collapse residual 0.121 (> 0.06), so the edge estimator is outside its validated regime and the fit is not trustworthy. See docs/results/run-2.md.
 - On synthetic data with exponent −2/3 built in, the first-peak onset estimator returns −0.653 (CI excludes
   −2/3) when the SI peak is broad (10 λ) on a rising background; unbiased for narrow peaks or flat background.
   Recorded as a strict xfail; estimator choice deferred to after the pilot run.
