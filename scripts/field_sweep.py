@@ -30,7 +30,7 @@ def one_run(cfg, kind, beta, seed):
     """Run the shared-forward kept/flipped echo for one (kind, beta, seed); returns a CSV row."""
     eps = 0.0 if kind == "clean" else cfg["disorder"]["eps"]
     s = build_field_echo(cfg, eps, seed, beta)
-    guard = AbsorberGuard(s["guard_W"], s["grid"], tol=cfg["echo"]["guard_tol"])
+    guard = AbsorberGuard(s["guard_W"], s["grid"], tol=cfg["echo"]["guard_tol"], direction=+1)
     res = run_echo_multi(s["psi0"], s["forward"], {"kept": s["forward"], "flipped": s["flipped"]},
                          single_valley_reversal, s["n_steps"], guard)
     k, f = res["kept"], res["flipped"]

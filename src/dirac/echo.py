@@ -14,6 +14,7 @@ import numpy as np
 
 from .grid import Grid, check_state, inner, norm2
 from .propagate import propagate
+from .states import directional_part
 
 
 class AbsorberContactError(RuntimeError):
@@ -60,16 +61,26 @@ class AbsorberGuard:
 
     Why: the layer is non-Hermitian (e^{−Wτ}); reversing it would need gain. tol = 1e-12 sits below the 1e-10 echo
     tolerance, so contact cannot hide inside the echo's own error budget. max_weight keeps the largest weight seen.
+
+    direction = +1 or −1 counts only the part of the state moving in +x or −x inside the region (None counts everything).
+    Why: with no absorber the box is periodic, and backscatter leaving through the left edge wraps into the right-edge
+    region moving LEFT (measured 1e-10 of the norm by step 1000, with the front 40 λ away). That weight is harmless; the
+    front, which moves right, is what the guard must catch. run_echo_multi flips the direction for the return legs,
+    because the time reverse of "right-movers arriving at the edge" is "left-movers arriving at the edge".
     """
 
-    def __init__(self, W: np.ndarray, g: Grid, tol: float = 1e-12):
+    def __init__(self, W: np.ndarray, g: Grid, tol: float = 1e-12, direction: int | None = None):
+        if direction not in (None, 1, -1):
+            raise ValueError(f"direction must be None, +1 or -1, got {direction}")
+        self.direction = direction
         self.W = np.asarray(W, dtype=float)
         self.grid = g
         self.tol = float(tol)
         self.max_weight = 0.0
 
     def check(self, psi: np.ndarray, where: str) -> None:
-        w = absorber_weight(psi, self.W, self.grid)
+        part = psi if self.direction is None else directional_part(psi, self.grid, self.direction)
+        w = absorber_weight(part, self.W, self.grid)
         self.max_weight = max(self.max_weight, w)
         if w > self.tol:
             raise AbsorberContactError(f"{where}: weight {w:.3e} inside the absorbing layer exceeds tol {self.tol:.0e}")
@@ -124,6 +135,9 @@ def run_echo_multi(psi0: np.ndarray, forward, backward_steppers: dict, reversal,
         guard.check(psi2, "after reversal")
         forward_max = guard.max_weight
     results = {}
+    forward_direction = None if guard is None else guard.direction
+    if guard is not None and forward_direction is not None:
+        guard.direction = -forward_direction  # the reversed front moves the other way (see AbsorberGuard)
     for name, back in backward_steppers.items():
         observers = ()
         if guard is not None:
@@ -134,6 +148,8 @@ def run_echo_multi(psi0: np.ndarray, forward, backward_steppers: dict, reversal,
         results[name] = EchoResult(F=F, one_minus_F=1.0 - F, norm_forward=norm2(psi1, g), norm_final=norm2(psi3, g),
                                    max_absorber_weight=float("nan") if guard is None else guard.max_weight,
                                    dt=float(forward.dt), n_steps=int(n_steps))
+    if guard is not None:
+        guard.direction = forward_direction  # leave the caller's guard as it was given
     return results
 
 

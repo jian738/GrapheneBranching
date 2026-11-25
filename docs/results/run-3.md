@@ -66,9 +66,9 @@ absorber (`configs/branching.toml` is unchanged). The earlier guard-tolerance fi
 
 | # | Question | Prediction | Measured |
 |---|---|---|---|
-| 1 | 1 − F for the Strang echo (production config, 3 seeds) | | |
-| 2 | 1 − F for the Lie–Trotter negative control (quick-grid test) | | |
-| 3 | Does 1 − F grow with the number of steps, and how? | | |
+| 1 | 1 − F for the Strang echo (production config, 3 seeds) | ~1e-14 (plausible range 1e-16 to 1e-13) for all three seeds, agreeing within a factor of a few with no trend in seed. Reason: S(dt) is symmetric and the odd grid keeps k → −k exact, so the echo is exact and only complex128 rounding remains. Over 2262 steps, random-walk rounding gives a state error of roughly 1e-14, so the measured number is set by how F is computed (floating-point overlap and norm drift), not by physics. | |
+| 2 | 1 − F for the Lie–Trotter negative control (quick-grid test) | ≈ 7e-3 (plausible range 3e-3 to 7e-2). Estimate: 1 − F ≈ dt² · Var(ΔV) ≈ dt² · 2ε² = 0.04 · 0.18 ≈ 7e-3, where ΔV is the potential difference between a ray's start and end. This is about 10¹¹–10¹² times the Strang value. | |
+| 3 | Does 1 − F grow with the number of steps, and how? | Lie–Trotter: yes, ∝ N² for the first ~30 steps (while the travel T is below ξ = 2π, i.e. T < 6.3), then it flattens near the value in row 2 once the start and end of the path see uncorrelated potential. With N = 100 (T = 3.2 ξ) the final point is already on the plateau. Strang: flat at the rounding floor, growing at most slowly (∝ N or √N). | |
 
 ## Walkthrough
 
@@ -107,3 +107,24 @@ absorber (`configs/branching.toml` is unchanged). The earlier guard-tolerance fi
 | Before | Problem | Now | Why it matters |
 |---|---|---|---|
 | Plan: guard tolerance 1e-12 with the echo config | The forward leg alone reaches 6e-11 | Left at 1e-12; reported, not loosened | Parameters change only with your decision |
+
+## Guard diagnostic (2026-11-25, seed 1000, forward leg, right-edge region 79.5–84.25 λ)
+
+Why the 1e-12 guard tripped at forward step 712 with the front at 39.6 λ: wrapped left-moving backscatter, not the front.
+Scratch runs, not saved figures.
+
+| Step | Total weight in region | Right-moving part | Left-moving part |
+|---|---|---|---|
+| 0 | 2.8e-30 | 2.8e-30 | 1.4e-65 |
+| 10 | 3.6e-17 | 1.1e-12 | 1.6e-13 |
+| 300 | 1.4e-15 | 9.4e-12 | 4.3e-12 |
+| 712 | 1.2e-12 | 2.3e-13 | 1.4e-12 |
+| 1000 | 9.5e-11 | 1.4e-13 | 9.5e-11 |
+| 1131 | 5.7e-11 | 1.5e-13 | 5.7e-11 |
+
+- Late steps: the direction filter works. The wrapped weight (9.5e-11 at step 1000) is all left-moving.
+- Early steps: the filter itself adds weight. At step 300 the right-moving part (9.4e-12) is 7000 times the true total (1.4e-15).
+  Cause: a sharp cut at kx = 0 is non-local in x (it leaves power-law tails), and the disorder ramp puts left-moving weight
+  (1e-7 of the norm by step 300) near kx = 0. This is a property of the filter, so it is an artifact floor of about 1e-11.
+- Consequence: the direction-aware guard (`AbsorberGuard(direction=±1)`, run_echo_multi flips it on the return leg) cannot be used
+  at tol = 1e-12. The right-edge guard needs tol of about 1e-10 or higher. Not changed yet: your decision.

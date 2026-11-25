@@ -30,7 +30,7 @@ def main() -> None:
     rows = []
     for seed in seeds:
         setup = build_echo_setup(cfg, cfg["disorder"]["eps"], seed)
-        guard = AbsorberGuard(setup["guard_W"], setup["grid"], tol=e["guard_tol"])
+        guard = AbsorberGuard(setup["guard_W"], setup["grid"], tol=e["guard_tol"], direction=+1)
         try:
             res = run_echo(setup["psi0"], setup["stepper"], setup["stepper"], single_valley_reversal,
                            setup["n_steps"], guard)

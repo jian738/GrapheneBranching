@@ -93,6 +93,19 @@ def gaussian_packet(g: Grid, x0: float, y0: float, sigma_x: float, sigma_y: floa
     return _normalized(ifft2(upper_cone_spinor(g.KX, g.KY) * c), g)
 
 
+def directional_part(psi: np.ndarray, g: Grid, direction: int) -> np.ndarray:
+    """The part of psi moving in +x (direction = +1) or −x (−1), as a real-space state of the same shape.
+
+    Same rule as directional_weights: +x movers = upper cone with kx > 0 plus lower cone with kx < 0. Modes with kx = 0
+    belong to neither part. Used by the echo guard to watch only the weight that is heading for the right edge.
+    """
+    if direction not in (1, -1):
+        raise ValueError(f"direction must be +1 or -1, got {direction}")
+    u, l, c_up, c_low = _cone_coefficients(psi, g)
+    keep_up = (g.KX * direction) > 0
+    return ifft2(u * (c_up * keep_up) + l * (c_low * ~keep_up * (g.KX != 0)))
+
+
 def centroid(psi: np.ndarray, g: Grid):
     """Return (⟨x⟩, ⟨y⟩) weighted by |psi|² summed over components.
 

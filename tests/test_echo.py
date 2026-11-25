@@ -181,3 +181,47 @@ def test_production_echo_has_no_absorber_but_guards_the_right_edge():
     guard, g = s["guard_W"], s["grid"]
     assert guard.max() > 0 and np.all(guard[:, g.x < g.x[0] + g.Lx / 2] == 0)  # right edge only
     assert np.all(s["W"] == 0)
+
+
+# --- direction-aware guard (option 2, 2026-11-25): wrapped left-moving backscatter must not trip it, the front must ---
+
+def _region(grid, x_from_lam):
+    return np.where(grid.X >= x_from_lam * 2 * np.pi, 1.0, 0.0)
+
+
+def test_directional_part_splits_a_front_and_its_reverse(grid, front):
+    from dirac.states import directional_part
+    right = directional_part(front, grid, +1)
+    assert norm2(right - front, grid) < 1e-18  # a +k front is entirely right-moving
+    assert norm2(directional_part(front, grid, -1), grid) < 1e-18
+    back = single_valley_reversal(front)  # T_v flips k, so the same state now moves left
+    assert norm2(directional_part(back, grid, -1) - back, grid) < 1e-18
+    assert norm2(directional_part(back, grid, +1), grid) < 1e-18
+    with pytest.raises(ValueError):
+        directional_part(front, grid, 0)
+
+
+def test_guard_direction_ignores_leftmovers_but_catches_the_front(grid, front):
+    region = _region(grid, 8.0)  # the front sits at 6.9 λ in the quick grid; put the region around it
+    right_guard = AbsorberGuard(region, grid, tol=1e-12, direction=+1)
+    plain_guard = AbsorberGuard(region, grid, tol=1e-12)
+    inside = gaussian_front(grid, 12.0 * 2 * np.pi, 0.75 * 2 * np.pi, 1.0)  # right-moving, inside the region
+    with pytest.raises(AbsorberContactError):
+        right_guard(inside, 1)
+    wrapped = single_valley_reversal(inside)  # same place, moving left: the wrapped-backscatter case
+    fresh = AbsorberGuard(region, grid, tol=1e-12, direction=+1)
+    fresh(wrapped, 2)  # does not raise
+    assert fresh.max_weight < 1e-12
+    with pytest.raises(AbsorberContactError):
+        plain_guard(wrapped, 3)  # the old guard would have tripped
+
+
+def test_run_echo_flips_the_guard_direction_on_the_return_leg_and_restores_it(grid, setup):
+    psi0, _, stepper = setup
+    guard = AbsorberGuard(np.zeros(grid.shape), grid, tol=1e-12, direction=+1)
+    seen = []
+    orig = guard.check
+    guard.check = lambda p, where: (seen.append((where.split()[0], guard.direction)), orig(p, where))[1]
+    run_echo(psi0, stepper, stepper, single_valley_reversal, 3, guard)
+    assert {d for w, d in seen if w == "forward"} == {1} and {d for w, d in seen if w == "backward"} == {-1}
+    assert guard.direction == +1
