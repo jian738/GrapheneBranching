@@ -21,7 +21,7 @@ class AbsorberContactError(RuntimeError):
 
 
 def single_valley_reversal(psi: np.ndarray) -> np.ndarray:
-    """Single-valley time reversal T_v = i σy K.   *** STUB: written by hand (derivation task A4). ***
+    """Single-valley time reversal T_v = i σy K (written by hand, derivation task A4).
 
     Acts on a real-space state psi of shape (2, ny, nx), complex128: complex-conjugate each component IN REAL SPACE
     (K), then multiply the two components by the matrix iσy. It is antiunitary, T_v² = −1, and maps
@@ -31,7 +31,10 @@ def single_valley_reversal(psi: np.ndarray) -> np.ndarray:
     Return a NEW array; never modify the input (the echo keeps ψ0 as its target).
     Pinned by tests/test_reversal_stub.py and the echo tests in tests/test_echo.py.
     """
-    raise NotImplementedError("single_valley_reversal is written by hand (derivation A4); see its docstring")
+    out = np.empty_like(psi)
+    out[0] = np.conj(psi[1])  # iσy = [[0, 1], [−1, 0]] applied to conj(psi), componentwise in real space
+    out[1] = -np.conj(psi[0])
+    return out
 
 
 def fidelity(target: np.ndarray, psi: np.ndarray, g: Grid) -> float:
