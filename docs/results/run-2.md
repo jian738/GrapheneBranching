@@ -1,15 +1,46 @@
-# Run 2: Phase 2, branched flow (code only so far)
+# Run 2: Phase 2, branched flow (sweep run 2026-11-25)
 
-Status: **code written, nothing run.** Branch `phase-2`, stacked on `phase-1`. Started early on 2026-11-23 at your
-request, before Phase 1 sign-off; no simulation runs until `kinetic_step` is in and Phase 1 passes.
+Status: **pilot and onset sweep run** (50 runs: 5 ε × 10 seeds, seeds 1000–1009). Branch `phase-2`, stacked on `phase-1`. The
+lines below the sweep section were written on 2026-11-23, when nothing had run; the two lines that became false are corrected here.
 
 ## Results
 
-Test suite on 2026-11-23 (`pytest -q`): **73 passed, 18 failed, 1 xfailed.** All 18 failures are
+### Onset sweep (2026-11-25): fitted exponent −0.61 (edge) and −0.83 (peak); both CIs contain −2/3, the fit is not trustworthy
+
+Sweep: `python scripts/onset_sweep.py`, then `python scripts/plot_onset.py`. Estimator chosen on 2026-11-24, before the sweep.
+Figures: `figures/run-2/onset.png` (SI curves and fit), `onset_collapse.png` (SI against (x − onset)/d_c). Values: `onset_dc.csv`,
+`onset.params.json`. d_c is measured from the disorder onset, in λ.
+
+| ε | d_c, edge (primary) | d_c, first SI peak (secondary) |
+|---|---|---|
+| 0.05 | 23.9 | 35.4 |
+| 0.059 | 21.6 | 32.5 |
+| 0.071 | 19.1 | 28.6 |
+| 0.084 | 17.3 | 23.6 |
+| 0.1 | 15.7 | 20.1 |
+
+| Estimator | Slope | 95% CI | Contains −2/3 |
+|---|---|---|---|
+| edge (primary) | −0.613 | [−0.756, −0.489] | yes |
+| first peak (secondary) | −0.832 | [−1.041, −0.494] | yes |
+
+- Collapse residual 0.121. On synthetic data, below 0.03 means self-similar curves and above 0.06 means fixed-width peaks. So the
+  edge estimator is outside the regime where it was validated.
+- The two slopes differ by 0.22, about the width of either CI. Neither synthetic case predicts this pattern: for fixed-width
+  peaks the edge slope should be near −1.0 and the peak slope near −0.67; the real data give −0.61 and −0.83.
+- Reading: the data do not exclude −2/3 and do not confirm it. They also do not exclude −1/2 (edge CI upper end −0.49).
+  The ε range is a factor of 2, so the lever arm is weak. The peak CI half-width is about 0.28, above the plan's ±0.2 trigger for
+  asking before extending ε. Not extended: your decision.
+- The d_c ratio between ε = 0.05 and 0.1 is 1.52 (edge) and 1.76 (peak). The ε^(−2/3) ratio is 1.59.
+- The ε = 0.05 first peak is 35.4 λ over 10 seeds; the pilot (seed 1000 alone) gave 36.4 λ.
+- Not checked: ray tracing as an independent estimate of the first caustic; edge_frac 0.3 and 0.7; whether SI settles near 1
+  (prediction 4 rests on the single-seed pilot).
+
+Test suite on 2026-11-23, before `kinetic_step` existed (`pytest -q`): **73 passed, 18 failed, 1 xfailed.** All 18 failures are
 `NotImplementedError` from the `kinetic_step` stub (15 from Phase 1, plus the absorber test and two run-assembly
 tests). The xfail is a known estimator limitation (below).
 
-No physics results yet. Every number below comes from synthetic data used to validate the measures.
+(Superseded by the sweep section above.) The synthetic-data tables below validate the measures.
 
 **Known-answer validation of the onset estimator** (synthetic SI curves with d_c ∝ ε^(−2/3) built in, 10 seeds
 shared across ε, the production geometry):
@@ -30,8 +61,8 @@ Which regime the real data are in is unknown until the pilot run.
 | # | Question | Prediction | Measured |
 |---|---|---|---|
 | 1 | Does the SI peak at ε = 0.05 fall inside the 123 λ analysis window? | Yes, at about 74 λ (range 37–110 λ for C = 1–3). It is inside but with limited margin: if the real prefactor is above about 3, the peak moves out of the window. Reason: the first-caustic distance scales as ξ · ε^(−2/3), with ξ = 5 λ and ε^(−2/3) = 7.4. |  Pilot (ε = 0.05, seed 1000): yes. First SI peak d_c = 36.4 λ after onset, about half the predicted 74 λ. Max SI in window 1.84. |
-| 2 | Where does SI peak at ε = 0.1, in λ after the disorder onset? | About 46 λ (range 23–70 λ). Same scaling, with ε^(−2/3) = 4.6. The ε = 0.05 peak should be 2^(2/3) ≈ 1.59× farther out. | |
-| 3 | Fitted onset exponent (and is −2/3 inside its CI)? | Exponent ≈ −0.67, with −2/3 inside the CI. Expect a wide CI (roughly ±0.2–0.3): the sweep covers only a factor of 2 in ε, so −2/3 and the single-lens alternative −1/2 differ by only ~12% in peak position (1.59 vs 1.41 between the ends). | |
+| 2 | Where does SI peak at ε = 0.1, in λ after the disorder onset? | About 46 λ (range 23–70 λ). Same scaling, with ε^(−2/3) = 4.6. The ε = 0.05 peak should be 2^(2/3) ≈ 1.59× farther out. | First SI peak 20.1 λ (edge: 15.7 λ). Below your range of 23–70 λ. The 1.59× ratio between ε = 0.05 and 0.1 came out 1.76 (peak) and 1.52 (edge). |
+| 3 | Fitted onset exponent (and is −2/3 inside its CI)? | Exponent ≈ −0.67, with −2/3 inside the CI. Expect a wide CI (roughly ±0.2–0.3): the sweep covers only a factor of 2 in ε, so −2/3 and the single-lens alternative −1/2 differ by only ~12% in peak position (1.59 vs 1.41 between the ends). | Edge −0.613 [−0.756, −0.489]; peak −0.832 [−1.041, −0.494]. −2/3 is inside both. Your CI width guess (±0.2–0.3) fits the peak estimator (±0.28) and is wider than the edge one (±0.13). Collapse residual 0.121: treat as unreliable. |
 | 4 | After the peak, does SI settle near 1 (speckle) or stay above it? | Stays above 1 within the window. At ε = 0.1 the window is only about 2.7 branching lengths, which is too short for branches to overlap into speckle. |  Pilot: no. SI falls to about 1 by 85 λ after onset, then oscillates 0.7–1.4 and ends near 0.65, below 1 (one seed, ε = 0.05 only). |
 ## Walkthrough
 
