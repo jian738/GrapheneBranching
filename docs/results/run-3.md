@@ -55,6 +55,13 @@ just wraps harmlessly on the periodic box; the front is 17σ from the edges at r
 cost: no absorber means no protection if a run is made longer, so the guard would be replaced by a check that the weight near
 the edges stays small. My recommendation is (e) for the echo runs; it is your call because CLAUDE.md prescribes absorbing layers.
 
+### Decision (2026-11-25, yours): no absorber for the echo runs
+
+`configs/echo.toml` now has `strength = 0.0`. The guard watches only the right edge region, where the field strip's Ay is
+reset (weight there would feel a field the experiment does not have); measured 1e-14 there on the forward leg, tolerance 1e-12.
+Left-edge weight is allowed: it wraps on the periodic box and the unitary echo stays exact. The Phase 2 branching runs keep their
+absorber (`configs/branching.toml` is unchanged). The earlier guard-tolerance findings above stay as the reason for the change.
+
 ### Your predictions (record before running the echo)
 
 | # | Question | Prediction | Measured |

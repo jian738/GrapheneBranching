@@ -131,6 +131,18 @@ def load_sweep(cfg: dict, runs_dir) -> dict:
             "missing": missing}
 
 
+def right_edge_region(cfg: dict, g: Grid) -> np.ndarray:
+    """(ny, nx) array, > 0 only in the right edge layer: the region the echo guard watches when the absorber is off.
+
+    Why only the right: with strength 0 the evolution is unitary and the echo is exact wherever weight goes, so weight
+    that wraps around the periodic box (backscatter leaves through the left edge) does no harm. The right edge is
+    different: the field strip's Ay is reset to 0 there (a spurious opposite flux), so weight arriving there would feel
+    a field the experiment does not have.
+    """
+    layer = absorbing_layer(g, cfg["absorber"]["width"], 1.0)  # geometry only, unit strength
+    return np.where(g.X >= g.x[0] + g.Lx / 2, layer, 0.0)
+
+
 def echo_steps(cfg: dict) -> int:
     """Steps per leg for [echo] travel: the front covers `travel` (code units) at speed 1, so n = round(travel/dt)."""
     return int(round(cfg["echo"]["travel"] / cfg["time"]["dt"]))
@@ -147,7 +159,8 @@ def build_echo_setup(cfg: dict, eps: float, seed: int) -> dict:
     fields = branching_fields(cfg, g, eps, seed)
     psi0 = gaussian_front(g, f["x0"], f["sigma_x"], cfg["physics"]["k0"])
     stepper = StrangStepper(g, fields["V"], 0.0, 0.0, fields["W"], cfg["time"]["dt"])
-    return {"grid": g, "psi0": psi0, "stepper": stepper, "W": fields["W"], "n_steps": echo_steps(cfg)}
+    return {"grid": g, "psi0": psi0, "stepper": stepper, "W": fields["W"],
+            "guard_W": right_edge_region(cfg, g), "n_steps": echo_steps(cfg)}
 
 
 def build_field_echo(cfg: dict, eps: float, seed: int, beta: float) -> dict:
@@ -167,4 +180,5 @@ def build_field_echo(cfg: dict, eps: float, seed: int, beta: float) -> dict:
     return {"grid": g, "psi0": gaussian_front(g, fr["x0"], fr["sigma_x"], cfg["physics"]["k0"]),
             "forward": StrangStepper(g, fields["V"], Ax, Ay, fields["W"], dt),
             "flipped": StrangStepper(g, fields["V"], -Ax, -Ay, fields["W"], dt),
-            "W": fields["W"], "n_steps": echo_steps(cfg), "b": b, "width": width}
+            "W": fields["W"], "guard_W": right_edge_region(cfg, g), "n_steps": echo_steps(cfg), "b": b,
+            "width": width}

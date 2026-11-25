@@ -30,13 +30,13 @@ def main() -> None:
     rows = []
     for seed in seeds:
         setup = build_echo_setup(cfg, cfg["disorder"]["eps"], seed)
-        guard = AbsorberGuard(setup["W"], setup["grid"], tol=e["guard_tol"])
+        guard = AbsorberGuard(setup["guard_W"], setup["grid"], tol=e["guard_tol"])
         try:
             res = run_echo(setup["psi0"], setup["stepper"], setup["stepper"], single_valley_reversal,
                            setup["n_steps"], guard)
         except AbsorberContactError as err:
             sys.exit(f"seed {seed}: {err}\nlargest weight seen so far: {guard.max_weight:.2e}. "
-                     "Not reversible; see docs/results/run-3.md before changing any parameter.")
+                     "Weight reached the right edge region; see docs/results/run-3.md before changing any parameter.")
         rows.append({"seed": seed, "F": res.F, "one_minus_F": res.one_minus_F, "norm_forward": res.norm_forward,
                      "norm_final": res.norm_final, "max_absorber_weight": res.max_absorber_weight,
                      "n_steps": res.n_steps})

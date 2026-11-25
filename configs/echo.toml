@@ -29,7 +29,9 @@ ramp_lam = 2.0
 
 [absorber]
 width_lam = 5.0
-strength = 0.3
+strength = 0.0         # NO absorber for the echo (decision 2026-11-25, run-3.md): the absorber loses 6e-11 to 2.3e-10 of the norm to
+                       # backscatter, the size of the 1e-10 echo criterion. The echo is exact for any unitary evolution. width_lam below
+                       # still sets the edge margins and the guard region.
 
 [echo]
 # PLACEHOLDER from the Phase 2 pilot, not a result: the pilot gave d_c = 36 λ at eps = 0.05, so ~23 λ at eps = 0.1 if the
@@ -37,7 +39,7 @@ strength = 0.3
 travel_lam = 36.0      # distance covered per leg; the centre ends 26 λ = 17σ from the right layer
 base_seed = 1000
 n_seeds = 3
-guard_tol = 1e-12     # AbsorberGuard tolerance (plan): below the 1e-10 echo criterion. See run-3.md: the forward leg alone reached 6e-11.
+guard_tol = 1e-12     # tolerance of the guard on the RIGHT edge region (where Ay is reset), below the 1e-10 echo criterion. Measured 1e-14 there.
 
 [field]
 # Strip of real magnetic field across the branching region (your choice). x1 = disorder onset; x2 = reversal centre + 2 edge

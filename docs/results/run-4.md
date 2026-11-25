@@ -1,7 +1,7 @@
 # Run 4: Phase 4, real magnetic field (case 2) (code only so far)
 
 Status: **code written, no sweep run.** Branch `phase-3` (Phase 4 code is stacked on it; I have not made a `phase-4` branch yet).
-Blocked on your decision about the absorber (run-3.md): `scripts/field_sweep.py` stops at the guard while `strength = 0.3`.
+Absorber turned off for the echo runs on 2026-11-25 (run-3.md); the sweep is unblocked once you record the predictions below.
 
 ## Results
 
@@ -48,7 +48,7 @@ No physics numbers yet; nothing in the sweep has been run.
 
 ## Suggested order of work
 
-1. Decide the absorber question (run-3.md).
+1.
 2. Record predictions 1–3, then `python scripts/field_sweep.py` (est. 1–1.5 h: 104 runs × 3 legs × ~10 s; not measured).
 3. `python scripts/field_sweep.py --dt-check`, then `python scripts/plot_field_sweep.py`.
 

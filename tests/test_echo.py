@@ -172,3 +172,12 @@ def test_different_disorder_on_the_return_leg_breaks_the_echo(grid, quick_cfg, s
     back = StrangStepper(grid, other["V"], 0.0, 0.0, 0.0, quick_cfg["time"]["dt"])
     res = run_echo(psi0, stepper, back, single_valley_reversal, N_STEPS)
     assert res.one_minus_F > 1e-6, f"1 − F = {res.one_minus_F:.3e}"
+
+
+def test_production_echo_has_no_absorber_but_guards_the_right_edge():
+    cfg = load_config("configs/echo.toml")
+    s = build_echo_setup(cfg, cfg["disorder"]["eps"], 1000)
+    assert np.all(s["stepper"].W == 0)  # unitary evolution: the echo is exact whatever the backscatter does
+    guard, g = s["guard_W"], s["grid"]
+    assert guard.max() > 0 and np.all(guard[:, g.x < g.x[0] + g.Lx / 2] == 0)  # right edge only
+    assert np.all(s["W"] == 0)
