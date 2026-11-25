@@ -9,6 +9,7 @@
   `plotting.plot_field_sweep`; `docs/results/run-3.md`, `run-4.md`.
 
 ### Found
+- Case 1 echo: 1 − F = 3.0e-13, 3.6e-13, 2.8e-13 (3 seeds). Guard is now direction-aware with `guard_tol` = 1e-9 (decision 2026-11-25); the direction filter has a ~1e-11 artifact floor.
 - Forward leg alone puts up to 6e-11 into the left absorbing layer (upper-cone backscatter) and loses 6e-11 to 2.3e-10 of the norm, so
   an absorber-on echo cannot reach 1e-10. With the absorber off, 1 − F ≈ 3e-13. Decision (yours, 2026-11-25): echo runs use no absorber; `strength = 0` in `configs/echo.toml`, guard on the right edge only.
 - Your ⟨σx⟩² result for the clean kept echo holds numerically (1e-10) once the front is wide enough to be a σx eigenstate.

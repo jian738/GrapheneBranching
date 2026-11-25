@@ -66,9 +66,9 @@ absorber (`configs/branching.toml` is unchanged). The earlier guard-tolerance fi
 
 | # | Question | Prediction | Measured |
 |---|---|---|---|
-| 1 | 1 − F for the Strang echo (production config, 3 seeds) | ~1e-14 (plausible range 1e-16 to 1e-13) for all three seeds, agreeing within a factor of a few with no trend in seed. Reason: S(dt) is symmetric and the odd grid keeps k → −k exact, so the echo is exact and only complex128 rounding remains. Over 2262 steps, random-walk rounding gives a state error of roughly 1e-14, so the measured number is set by how F is computed (floating-point overlap and norm drift), not by physics. | |
-| 2 | 1 − F for the Lie–Trotter negative control (quick-grid test) | ≈ 7e-3 (plausible range 3e-3 to 7e-2). Estimate: 1 − F ≈ dt² · Var(ΔV) ≈ dt² · 2ε² = 0.04 · 0.18 ≈ 7e-3, where ΔV is the potential difference between a ray's start and end. This is about 10¹¹–10¹² times the Strang value. | |
-| 3 | Does 1 − F grow with the number of steps, and how? | Lie–Trotter: yes, ∝ N² for the first ~30 steps (while the travel T is below ξ = 2π, i.e. T < 6.3), then it flattens near the value in row 2 once the start and end of the path see uncorrelated potential. With N = 100 (T = 3.2 ξ) the final point is already on the plateau. Strang: flat at the rounding floor, growing at most slowly (∝ N or √N). | |
+| 1 | 1 − F for the Strang echo (production config, 3 seeds) | ~1e-14 (plausible range 1e-16 to 1e-13) for all three seeds, agreeing within a factor of a few with no trend in seed. Reason: S(dt) is symmetric and the odd grid keeps k → −k exact, so the echo is exact and only complex128 rounding remains. Over 2262 steps, random-walk rounding gives a state error of roughly 1e-14, so the measured number is set by how F is computed (floating-point overlap and norm drift), not by physics. | **2.998e-13, 3.610e-13, 2.767e-13** (seeds 1000–1002, saved run). Outside your range: about 3× above the 1e-13 upper end; right on the order of the norm drift (−3e-13). Same for all three seeds, no seed trend. |
+| 2 | 1 − F for the Lie–Trotter negative control (quick-grid test) | ≈ 7e-3 (plausible range 3e-3 to 7e-2). Estimate: 1 − F ≈ dt² · Var(ΔV) ≈ dt² · 2ε² = 0.04 · 0.18 ≈ 7e-3, where ΔV is the potential difference between a ray's start and end. This is about 10¹¹–10¹² times the Strang value. | **3.2e-3** (scratch run, quick grid, 100 steps). Inside your range (3e-3 to 7e-2), at its low end; about 2× below your 7e-3 point estimate. |
+| 3 | Does 1 − F grow with the number of steps, and how? | Lie–Trotter: yes, ∝ N² for the first ~30 steps (while the travel T is below ξ = 2π, i.e. T < 6.3), then it flattens near the value in row 2 once the start and end of the path see uncorrelated potential. With N = 100 (T = 3.2 ξ) the final point is already on the plateau. Strang: flat at the rounding floor, growing at most slowly (∝ N or √N). | Strang, quick grid, 25 / 50 / 100 steps: −1.2e-14 / 7.8e-15 / 4.4e-14 (scratch): no clear growth, signs vary, all at the floor. Lie–Trotter was measured only at 100 steps, so the N² rise and the plateau are **not tested**. |
 
 ## Walkthrough
 
@@ -128,3 +128,10 @@ Scratch runs, not saved figures.
   (1e-7 of the norm by step 300) near kx = 0. This is a property of the filter, so it is an artifact floor of about 1e-11.
 - Consequence: the direction-aware guard (`AbsorberGuard(direction=±1)`, run_echo_multi flips it on the return leg) cannot be used
   at tol = 1e-12. The right-edge guard needs tol of about 1e-10 or higher. Not changed yet: your decision.
+
+## Case 1 result (2026-11-25, saved run: figures/run-3/echo_disorder_only.csv)
+
+1 − F = 3.0e-13, 3.6e-13, 2.8e-13 for seeds 1000–1002 (2262 steps, ε = 0.1, ξ = 5 λ, no absorber). Final norm 1.000000000000.
+Pass: all below 1e-10. The echo is exact to round-off. Guard: `guard_tol` = 1e-9, right-movers forward and left-movers back;
+largest weight seen 1.4e-10, 3.2e-10, 9.4e-11 (under tol; this is the return-leg and artifact floor, not the front).
+Run time 2 m 32 s for 3 seeds.
