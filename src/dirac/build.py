@@ -12,6 +12,7 @@ import numpy as np
 
 from .diagnostics import DensitySnapshots, FluenceAccumulator, branch_entropy, scintillation_index
 from .grid import Grid, make_grid, norm2
+from .fields import beta_to_b, strip_vector_potential
 from .potentials import absorbing_layer, gaussian_random_potential, smooth_window_x
 from .propagate import StrangStepper, propagate
 from .states import gaussian_front
@@ -44,7 +45,8 @@ def branching_fields(cfg: dict, g: Grid, eps: float, seed: int) -> dict:
                          f"(free region [{x_start:.1f}, {x_end:.1f}])")
     energy = cfg["physics"]["k0"]  # E = v_F k0 with v_F = 1
     window = smooth_window_x(g, d["x_on"], d["x_off"], d["ramp"])
-    V = gaussian_random_potential(g, d["xi"], eps * energy, seed) * window
+    # eps = 0 is the clean control (no disorder): the random potential cannot be rescaled to rms 0
+    V = np.zeros(g.shape) if eps == 0 else gaussian_random_potential(g, d["xi"], eps * energy, seed) * window
     W = absorbing_layer(g, a["width"], a["strength"])
     return {"V": V, "W": W, "window": window}
 
@@ -146,3 +148,23 @@ def build_echo_setup(cfg: dict, eps: float, seed: int) -> dict:
     psi0 = gaussian_front(g, f["x0"], f["sigma_x"], cfg["physics"]["k0"])
     stepper = StrangStepper(g, fields["V"], 0.0, 0.0, fields["W"], cfg["time"]["dt"])
     return {"grid": g, "psi0": psi0, "stepper": stepper, "W": fields["W"], "n_steps": echo_steps(cfg)}
+
+
+def build_field_echo(cfg: dict, eps: float, seed: int, beta: float) -> dict:
+    """Disorder (or clean, eps = 0) echo with a magnetic strip of strength beta = B w / k0, from [field] in the config.
+
+    Out: dict with grid, psi0, forward (the strip +A), flipped (the SAME arrays negated: −Ax, −Ay, so no gauge phase can
+    differ between the legs), W, n_steps, b (code units), width. Using `forward` again on the return leg is the "kept" echo.
+    """
+    f = cfg["field"]
+    g = grid_from_config(cfg)
+    fields = branching_fields(cfg, g, eps, seed)
+    width = f["x2"] - f["x1"]
+    b = beta_to_b(beta, width, cfg["physics"]["k0"])
+    Ax, Ay = strip_vector_potential(g, b, f["x1"], f["x2"], f["edge"], f["x_reset"], f["reset_w"])
+    dt = cfg["time"]["dt"]
+    fr = cfg["front"]
+    return {"grid": g, "psi0": gaussian_front(g, fr["x0"], fr["sigma_x"], cfg["physics"]["k0"]),
+            "forward": StrangStepper(g, fields["V"], Ax, Ay, fields["W"], dt),
+            "flipped": StrangStepper(g, fields["V"], -Ax, -Ay, fields["W"], dt),
+            "W": fields["W"], "n_steps": echo_steps(cfg), "b": b, "width": width}

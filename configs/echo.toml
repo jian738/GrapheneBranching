@@ -38,3 +38,18 @@ travel_lam = 36.0      # distance covered per leg; the centre ends 26 λ = 17σ 
 base_seed = 1000
 n_seeds = 3
 guard_tol = 1e-12     # AbsorberGuard tolerance (plan): below the 1e-10 echo criterion. See run-3.md: the forward leg alone reached 6e-11.
+
+[field]
+# Strip of real magnetic field across the branching region (your choice). x1 = disorder onset; x2 = reversal centre + 2 edge
+# widths, so the strip covers the whole forward path. B = beta k0 / (x2 - x1). Ay returns to 0 inside the right layer.
+x1_lam = 22.0
+x2_lam = 55.0
+edge_lam = 2.0         # tanh edge width: resolved by 16 grid points
+x_reset_lam = 80.5     # inside the right layer (starts at 79.4 λ), where the guard keeps ψ ~ 0; 82 left 1% of the flux at the periodic seam
+reset_w_lam = 0.7
+
+[field_sweep]
+beta = [0.0, 0.003, 0.01, 0.03, 0.1, 0.2, 0.3, 0.5]   # B w / k0 = w / R_c; kept ≤ 0.5 (near 1 the strip reflects the front)
+base_seed = 1000
+n_seeds = 12
+dt_check_seeds = 3     # rerun beta = 0.5 at dt/2 on this many seeds

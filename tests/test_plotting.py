@@ -6,7 +6,7 @@ from matplotlib.colors import to_hex
 from dirac.build import branching_fields, grid_from_config
 from dirac.diagnostics import branch_entropy, scintillation_index
 from dirac.plotting import (ORDINAL_RAMP, SURFACE, diverging_cmap, ordinal_colors, plot_branching, plot_collapse,
-                            plot_onset, sequential_cmap)
+                            plot_field_sweep, plot_onset, sequential_cmap)
 
 
 def _synthetic_result(cfg, rng):
@@ -54,3 +54,11 @@ def test_plot_collapse_draws_and_saves(quick_cfg, tmp_path):
     si = np.stack([np.exp(-(((x - x0) / d - 1) / 0.4) ** 2) for d in d_c])
     plot_collapse(x, si, np.array([0.05, 0.1]), d_c, quick_cfg, 0.01).savefig(tmp_path / "collapse.png")
     assert (tmp_path / "collapse.png").stat().st_size > 5_000
+
+
+def test_plot_field_sweep_draws_with_roundoff_and_nan(quick_cfg, rng, tmp_path):
+    beta = np.array([0.01, 0.1, 0.5])
+    kept = np.abs(rng.normal(0.01, 0.003, (3, 12))) * beta[:, None] ** 2
+    flipped = rng.normal(0, 1e-13, (3, 12))  # round-off scale, with negative values
+    plot_field_sweep(beta, kept, flipped, np.array([1e-4, np.nan, 2e-2]), quick_cfg).savefig(tmp_path / "f.png")
+    assert (tmp_path / "f.png").stat().st_size > 5_000

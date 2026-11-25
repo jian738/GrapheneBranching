@@ -91,21 +91,25 @@ class EchoResult:
     n_steps: int
 
 
-def run_echo(psi0: np.ndarray, forward, backward, reversal, n_steps: int,
-             guard: AbsorberGuard | None = None) -> EchoResult:
-    """Forward leg, reversal, backward leg, fidelity against the reversed start state.
+def run_echo_multi(psi0: np.ndarray, forward, backward_steppers: dict, reversal, n_steps: int,
+                   guard: AbsorberGuard | None = None) -> dict:
+    """One forward leg, one reversal, then each backward stepper from the same reversed state.
 
     In:  psi0 (..., 2, ny, nx) complex128 (copied: the caller's array is never modified);
-         forward, backward: steppers with .step, .dt, .grid (same grid, same dt; their fields may differ, e.g. kept
-         versus flipped B); reversal: function state → NEW state (single_valley_reversal); n_steps per leg;
-         guard: optional AbsorberGuard, checked at the start, after the reversal and after every step of both legs.
-    Out: EchoResult. Never renormalizes. Raises ValueError for a dt or grid mismatch between the legs.
+         forward: stepper with .step, .dt, .grid; backward_steppers: {name: stepper}, each with the same grid and dt
+         as `forward` (their fields may differ, e.g. kept versus flipped B); reversal: function state → NEW state
+         (single_valley_reversal); n_steps per leg; guard: optional AbsorberGuard, checked at the start, after the
+         reversal and after every step of every leg.
+    Out: {name: EchoResult}. Never renormalizes. Raises ValueError for a dt or grid mismatch between the legs.
+    Sharing the forward leg halves the cost of a kept-versus-flipped comparison and removes any chance that the two
+    returns start from different states. Each result's max_absorber_weight covers the forward leg and that return only.
     """
     g = forward.grid
-    if backward.dt != forward.dt:
-        raise ValueError(f"forward dt {forward.dt} != backward dt {backward.dt}: the legs must use the same step")
-    if backward.grid.shape != g.shape:
-        raise ValueError("forward and backward steppers use different grids")
+    for name, back in backward_steppers.items():
+        if back.dt != forward.dt:
+            raise ValueError(f"forward dt {forward.dt} != dt {back.dt} of '{name}': the legs must use the same step")
+        if back.grid.shape != g.shape:
+            raise ValueError(f"forward and '{name}' use different grids")
     check_state(psi0, g)
     start = psi0.copy()
     target = reversal(start.copy())  # a copy, so a reversal that works in place cannot corrupt the target
@@ -115,11 +119,25 @@ def run_echo(psi0: np.ndarray, forward, backward, reversal, n_steps: int,
         observers = (lambda p, k: guard.check(p, f"forward step {k}"),)
     psi1 = propagate(start, forward, n_steps, observers)
     psi2 = reversal(psi1.copy())
+    forward_max = None
     if guard is not None:
         guard.check(psi2, "after reversal")
-        observers = (lambda p, k: guard.check(p, f"backward step {k}"),)
-    psi3 = propagate(psi2, backward, n_steps, observers)
-    F = fidelity(target, psi3, g)
-    return EchoResult(F=F, one_minus_F=1.0 - F, norm_forward=norm2(psi1, g), norm_final=norm2(psi3, g),
-                      max_absorber_weight=float("nan") if guard is None else guard.max_weight,
-                      dt=float(forward.dt), n_steps=int(n_steps))
+        forward_max = guard.max_weight
+    results = {}
+    for name, back in backward_steppers.items():
+        observers = ()
+        if guard is not None:
+            guard.max_weight = forward_max
+            observers = (lambda p, k, name=name: guard.check(p, f"backward step {k} ({name})"),)
+        psi3 = propagate(psi2.copy(), back, n_steps, observers)
+        F = fidelity(target, psi3, g)
+        results[name] = EchoResult(F=F, one_minus_F=1.0 - F, norm_forward=norm2(psi1, g), norm_final=norm2(psi3, g),
+                                   max_absorber_weight=float("nan") if guard is None else guard.max_weight,
+                                   dt=float(forward.dt), n_steps=int(n_steps))
+    return results
+
+
+def run_echo(psi0: np.ndarray, forward, backward, reversal, n_steps: int,
+             guard: AbsorberGuard | None = None) -> EchoResult:
+    """Forward leg, reversal, backward leg, fidelity against the reversed start state (see run_echo_multi)."""
+    return run_echo_multi(psi0, forward, {"echo": backward}, reversal, n_steps, guard)["echo"]

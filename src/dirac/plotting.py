@@ -233,3 +233,40 @@ def plot_collapse(x, si_mean, eps, d_c, cfg: dict, residual: float) -> Figure:
         ax.set_title(f"Collapse test: residual {residual:.3f} (0 = one shape)")
         ax.legend(loc="upper right")
     return fig
+
+
+def plot_field_sweep(beta, kept, flipped, clean, cfg: dict, floor: float = 1e-16) -> Figure:
+    """1 − F against β = B w / k0 on log axes: kept B, flipped B, and the clean (V = 0) kept curve.
+
+    In: beta (n,) > 0; kept (n, n_seeds) and flipped (n, n_seeds) hold 1 − F per seed; clean (n,) is 1 − F without
+    disorder (NaN to omit). Kept shows the seed mean with a 95% bootstrap interval; flipped shows |1 − F|, clamped at
+    `floor` so round-off values (which can be ≤ 0) stay on a log axis. The 1e-10 echo criterion is a hairline.
+    """
+    import matplotlib as mpl
+
+    from .diagnostics import bootstrap_ci
+
+    beta = np.asarray(beta, float)
+    fig = _figure(figsize=(6.6, 4.4), layout="constrained")
+    with mpl.rc_context(STYLE):
+        ax = fig.subplots()
+        mean = np.mean(kept, axis=1)
+        ci = np.array([bootstrap_ci(row, np.mean, n_boot=2000, seed=0) for row in np.asarray(kept)])
+        ax.fill_between(beta, ci[:, 0], ci[:, 1], color=SERIES_1, alpha=0.18, lw=0)
+        ax.plot(beta, mean, "-o", color=SERIES_1, lw=LINE, ms=MARKER, mec=SURFACE, mew=LINE, label="B kept (mean, 95% CI)")
+        fl = np.maximum(np.mean(np.abs(flipped), axis=1), floor)
+        ax.plot(beta, fl, "-s", color=INK_2, lw=LINE, ms=MARKER, mec=SURFACE, mew=LINE, label="B flipped (|1 − F|)")
+        clean = np.asarray(clean, float)
+        ok = np.isfinite(clean)
+        if ok.any():
+            ax.plot(beta[ok], np.maximum(clean[ok], floor), "--^", color=MUTED, lw=LINE, ms=MARKER, mec=SURFACE,
+                    mew=LINE, label="B kept, no disorder")
+        ax.axhline(1e-10, color=MUTED, lw=HAIRLINE)
+        ax.annotate("1e-10 criterion", (beta[0], 1e-10), textcoords="offset points", xytext=(2, 3), color=MUTED, fontsize=8)
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlabel("β = B w / k0 = strip width / cyclotron radius")
+        ax.set_ylabel("1 − F")
+        ax.set_title(f"Echo fidelity loss, ε = {cfg['disorder']['eps']:g}", loc="left")
+        ax.legend(loc="lower right")
+    return fig

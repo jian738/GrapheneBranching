@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (branch `phase-3`, stacked on `phase-2`)
+
+### Added
+- `echo`: `fidelity`, `AbsorberGuard`, `run_echo`/`run_echo_multi` (shared forward leg), and your `single_valley_reversal`.
+- `fields`: magnetic strip vector potential (Landau gauge, exact tanh-edge integral, periodic reset), curl check, β and tesla conversions.
+- `build.build_echo_setup`, `build.build_field_echo`; `configs/echo.toml`; scripts `echo_disorder_only.py`, `field_sweep.py`, `plot_field_sweep.py`;
+  `plotting.plot_field_sweep`; `docs/results/run-3.md`, `run-4.md`.
+
+### Found
+- Forward leg alone puts up to 6e-11 into the left absorbing layer (upper-cone backscatter) and loses 6e-11 to 2.3e-10 of the norm, so
+  an absorber-on echo cannot reach 1e-10. With the absorber off, 1 − F ≈ 3e-13. Decision pending (run-3.md).
+- Your ⟨σx⟩² result for the clean kept echo holds numerically (1e-10) once the front is wide enough to be a σx eigenstate.
+
 ## Unreleased (branch `phase-2`, stacked on `phase-1`)
 
 ### Added
