@@ -51,7 +51,7 @@ x_reset_lam = 80.5     # inside the right layer (starts at 79.4 λ), where the g
 reset_w_lam = 0.7
 
 [field_sweep]
-beta = [0.0, 0.003, 0.01, 0.03, 0.1, 0.2, 0.3, 0.5]   # B w / k0 = w / R_c; kept ≤ 0.5 (near 1 the strip reflects the front)
+beta = [0.0, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.2, 0.3, 0.5]   # B w / k0 = w / R_c; kept ≤ 0.5 (near 1 the strip reflects the front). 0.0003 and 0.001 added 2026-11-26: 1 − F_kept was already 1.9e-2 at 0.003
 base_seed = 1000
 n_seeds = 12
 dt_check_seeds = 3     # rerun beta = 0.5 at dt/2 on this many seeds
