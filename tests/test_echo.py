@@ -13,7 +13,7 @@ import pytest
 
 from dirac.build import branching_fields, build_echo_setup, echo_steps
 from dirac.config import load_config
-from dirac.echo import (AbsorberContactError, AbsorberGuard, absorber_weight, fidelity, run_echo,
+from dirac.echo import (AbsorberContactError, AbsorberGuard, absorber_weight, fidelity, run_echo, run_echo_multi,
                         single_valley_reversal)
 from dirac.grid import fft2, ifft2, norm2
 from dirac.propagate import StrangStepper, apply_2x2, kinetic_step, position_matrices, propagate
@@ -221,7 +221,21 @@ def test_run_echo_flips_the_guard_direction_on_the_return_leg_and_restores_it(gr
     guard = AbsorberGuard(np.zeros(grid.shape), grid, tol=1e-12, direction=+1)
     seen = []
     orig = guard.check
-    guard.check = lambda p, where: (seen.append((where.split()[0], guard.direction)), orig(p, where))[1]
+    guard.check = lambda p, where, **kw: (seen.append((where.split()[0], guard.direction)), orig(p, where, **kw))[1]
     run_echo(psi0, stepper, stepper, single_valley_reversal, 3, guard)
     assert {d for w, d in seen if w == "forward"} == {1} and {d for w, d in seen if w == "backward"} == {-1}
     assert guard.direction == +1
+
+
+def test_unguarded_leg_records_but_does_not_raise_while_strict_legs_still_do(grid, setup):
+    psi0, _, stepper = setup
+    region = np.where(grid.X >= 62.0, 1.0, 0.0)  # the front reaches it only late on the return leg (identity reversal)
+    w_fwd = absorber_weight(propagate(psi0, stepper, 20), region, grid)
+    w_end = absorber_weight(propagate(psi0, stepper, 40), region, grid)
+    assert w_end > 20 * w_fwd, (w_fwd, w_end)  # the setup separates the legs
+    tol = np.sqrt(w_fwd * w_end)
+    with pytest.raises(AbsorberContactError, match="backward"):
+        run_echo_multi(psi0, stepper, {"a": stepper}, _identity, 20, AbsorberGuard(region, grid, tol=tol))
+    guard = AbsorberGuard(region, grid, tol=tol)
+    res = run_echo_multi(psi0, stepper, {"a": stepper}, _identity, 20, guard, unguarded=("a",))["a"]
+    assert res.max_absorber_weight == pytest.approx(w_end, rel=1e-6) and res.max_absorber_weight > tol

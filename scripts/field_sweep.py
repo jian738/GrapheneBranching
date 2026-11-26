@@ -23,7 +23,8 @@ from dirac.config import load_config, save_params  # noqa: E402
 from dirac.echo import AbsorberContactError, AbsorberGuard, run_echo_multi, single_valley_reversal  # noqa: E402
 
 FIELDS = ["kind", "beta", "seed", "F_kept", "F_flipped", "one_minus_F_kept", "one_minus_F_flipped",
-          "norm_forward", "norm_final_kept", "norm_final_flipped", "max_absorber_weight", "n_steps", "dt"]
+          "norm_forward", "norm_final_kept", "norm_final_flipped", "max_absorber_weight", "n_steps", "dt",
+          "max_region_weight_kept"]
 
 
 def one_run(cfg, kind, beta, seed):
@@ -32,12 +33,14 @@ def one_run(cfg, kind, beta, seed):
     s = build_field_echo(cfg, eps, seed, beta)
     guard = AbsorberGuard(s["guard_W"], s["grid"], tol=cfg["echo"]["guard_tol"])
     res = run_echo_multi(s["psi0"], s["forward"], {"kept": s["forward"], "flipped": s["flipped"]},
-                         single_valley_reversal, s["n_steps"], guard)
+                         single_valley_reversal, s["n_steps"], guard, unguarded=("kept",))
     k, f = res["kept"], res["flipped"]
     return {"kind": kind, "beta": beta, "seed": seed, "F_kept": k.F, "F_flipped": f.F,
             "one_minus_F_kept": k.one_minus_F, "one_minus_F_flipped": f.one_minus_F, "norm_forward": k.norm_forward,
             "norm_final_kept": k.norm_final, "norm_final_flipped": f.norm_final,
-            "max_absorber_weight": max(k.max_absorber_weight, f.max_absorber_weight), "n_steps": k.n_steps, "dt": k.dt}
+            # strict legs (forward + flipped) vs the record-only kept leg: the kept value includes the reflected front (see echo.py)
+            "max_absorber_weight": f.max_absorber_weight, "max_region_weight_kept": k.max_absorber_weight,
+            "n_steps": k.n_steps, "dt": k.dt}
 
 
 def read_rows(path):
@@ -81,6 +84,13 @@ def main() -> None:
     jobs = [("disorder", b, s) for b in fs["beta"] for s in seeds] + [("clean", b, 0) for b in fs["beta"]]
     done = {(r["kind"], float(r["beta"]), int(r["seed"])) for r in read_rows(out)}
     todo = [j for j in jobs if j not in done]
+    if out.exists():  # migrate a CSV written before the kept-leg column existed; old rows get a blank (not recorded)
+        old = read_rows(out)
+        if old and "max_region_weight_kept" not in old[0]:
+            with open(out, "w", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=FIELDS)
+                w.writeheader()
+                w.writerows({**r, "max_region_weight_kept": ""} for r in old)
     if not out.exists():
         save_params(out, cfg, {"note": "config of the field sweep in this directory"})
         with open(out, "w", newline="") as fh:

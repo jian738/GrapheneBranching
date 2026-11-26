@@ -78,11 +78,12 @@ class AbsorberGuard:
         self.tol = float(tol)
         self.max_weight = 0.0
 
-    def check(self, psi: np.ndarray, where: str) -> None:
+    def check(self, psi: np.ndarray, where: str, strict: bool = True) -> None:
+        """Record the region weight; raise AbsorberContactError above tol unless strict is False (record only)."""
         part = psi if self.direction is None else directional_part(psi, self.grid, self.direction)
         w = absorber_weight(part, self.W, self.grid)
         self.max_weight = max(self.max_weight, w)
-        if w > self.tol:
+        if strict and w > self.tol:
             raise AbsorberContactError(f"{where}: weight {w:.3e} inside the absorbing layer exceeds tol {self.tol:.0e}")
 
     def __call__(self, psi: np.ndarray, step: int) -> None:
@@ -103,7 +104,7 @@ class EchoResult:
 
 
 def run_echo_multi(psi0: np.ndarray, forward, backward_steppers: dict, reversal, n_steps: int,
-                   guard: AbsorberGuard | None = None) -> dict:
+                   guard: AbsorberGuard | None = None, unguarded: tuple = ()) -> dict:
     """One forward leg, one reversal, then each backward stepper from the same reversed state.
 
     In:  psi0 (..., 2, ny, nx) complex128 (copied: the caller's array is never modified);
@@ -112,6 +113,10 @@ def run_echo_multi(psi0: np.ndarray, forward, backward_steppers: dict, reversal,
          (single_valley_reversal); n_steps per leg; guard: optional AbsorberGuard, checked at the start, after the
          reversal and after every step of every leg.
     Out: {name: EchoResult}. Never renormalizes. Raises ValueError for a dt or grid mismatch between the legs.
+    unguarded: names of return legs where the guard only RECORDS the region weight and never raises. Why: with the field
+    kept (wrong sign on the return), part of the front reflects off the strip and reaches the right-edge region by itself
+    (6.7e-6 at β = 0.003, measured 2026-11-25); that is physics, not a bug, and a tolerance cannot tell the two apart.
+    The forward and the exact (flipped) legs stay strict.
     Sharing the forward leg halves the cost of a kept-versus-flipped comparison and removes any chance that the two
     returns start from different states. Each result's max_absorber_weight covers the forward leg and that return only.
     """
@@ -142,7 +147,7 @@ def run_echo_multi(psi0: np.ndarray, forward, backward_steppers: dict, reversal,
         observers = ()
         if guard is not None:
             guard.max_weight = forward_max
-            observers = (lambda p, k, name=name: guard.check(p, f"backward step {k} ({name})"),)
+            observers = (lambda p, k, name=name: guard.check(p, f"backward step {k} ({name})", strict=name not in unguarded),)
         psi3 = propagate(psi2.copy(), back, n_steps, observers)
         F = fidelity(target, psi3, g)
         results[name] = EchoResult(F=F, one_minus_F=1.0 - F, norm_forward=norm2(psi1, g), norm_final=norm2(psi3, g),
