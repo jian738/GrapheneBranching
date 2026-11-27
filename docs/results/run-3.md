@@ -1,7 +1,37 @@
-# Run 3: Phase 3, disorder-only echo (case 1) (code only so far)
+# Run 3: Phase 3, disorder-only echo (case 1)
 
-Status: **reversal implemented (yours, 2026-11-25); production echo not run** because of the guard question below.
-Branch `phase-3`, stacked on `phase-2`.
+Status (corrected 2026-11-26; the original said "production echo not run"): echo run on 3 seeds, 1 − F = 3.0e-13, 3.6e-13, 2.8e-13
+(see "Case 1 result" at the end). Branch `phase-3`, since renamed `main` outside this session.
+
+## In plain words: if we run the electron's movie backwards, does it return exactly to the start?
+
+### The question
+An electron in graphene crosses a bumpy random landscape and fans out into branches. Can the branching be undone? Run time forward, reverse it, run the same time again, and measure the overlap F with the start. F = 1 is a perfect return. With no magnetic field the predicted answer is F = 1, up to computer round-off.
+
+### The idea
+Film a river flowing around rocks and play the film backwards. If the film is a perfect copy of the physics, the water flows back into its first shape. Here the film is a simulation, and "playing backwards" is a mathematical operation (time reversal) that flips the electron's direction.
+
+### How we did it
+1. Build a grid and a random landscape from a fixed seed.
+2. Start a flat-fronted wave and advance it 1131 time steps. Branches form.
+3. Apply your hand-written time-reversal operation.
+4. Advance 1131 more steps in the same landscape.
+5. Measure F against the time-reversed start state and report 1 − F.
+6. Repeat for three landscapes (seeds 1000, 1001, 1002).
+
+### How we know the code is right
+- The stepping scheme is built so that reversal is exact in principle, leaving only round-off. So the test is sharp.
+- The test can fail. On a small grid, a cruder stepping scheme gave 1 − F = 3.2e-3, and a different landscape on the way back gave 1 − F = 0.986. A test with no reversal must give F < 1e-6, and it does. The two numbers are scratch runs made before your predictions were recorded.
+- Rules fixed before data: the pass line (1 − F below 1e-10) is from the plan, and your predictions were recorded before the production run.
+- Reproducibility: seeds and parameters are in the config, and the CSV and parameter file are saved.
+- Error bars: only 3 seeds, so no interval. The spread is 2.8e-13 to 3.6e-13. The sweep's 12 field-free seeds, the same quantity, gave a mean of 3.5e-13 and a maximum of 4.0e-13.
+
+### What we found
+1 − F = 3.0e-13, 3.6e-13 and 2.8e-13, with the final norm equal to 1 to 12 digits. All are far below 1e-10, so the echo is exact to round-off. Your prediction (about 1e-14, range 1e-16 to 1e-13) was low: the values sit about 3 times above its top. We have not explained the 3e-13 floor. It matches the norm drift, which points to accumulated round-off, but that is untested.
+Two caveats. The check that stops a run when the wave reaches the box edge was changed several times after trips. It only stops runs and cannot change the physics, but these numbers were made under an older version and not re-run under the final one. And growth of 1 − F with step count was tested only on the small grid, with no clear growth.
+
+### Why it matters
+This is the positive control for the project: with no field the echo must return exactly, so any later shortfall in F can be blamed on the field. It is like re-docking a known ligand into its crystal structure before trusting a screening campaign.
 
 ## Results
 
@@ -78,6 +108,8 @@ absorber (`configs/branching.toml` is unchanged). The earlier guard-tolerance fi
   guard at the start, after the reversal and after every step. The reversal target is `Θψ0`, not `ψ0`.
 - `build.build_echo_setup`: one stepper object serves both legs, so H cannot differ between them (risk 4).
 - `configs/echo.toml`: front σ = 1.5 λ at 17 λ, disorder from 22 λ, travel 36 λ per leg (a placeholder from the pilot).
+
+No figure for this run: the result is the three numbers in `figures/run-3/echo_disorder_only.csv` (and its `.params.json`).
 
 ## What works well
 
