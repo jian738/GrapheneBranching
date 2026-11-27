@@ -9,6 +9,8 @@
   `plotting.plot_field_sweep`; `docs/results/run-3.md`, `run-4.md`.
 
 ### Found
+- Case 2 sweep (130 runs): flipped echo exact to 2e-12 at every β; kept 1 − F ∝ β² at small β (slope 2.0), saturating near 1 by β = 0.1; about 2500× larger with disorder than without at small β. dt check passed. See docs/results/run-4.md.
+- Guard replaced by `FrontGuard` (front position, not region weight): wrapped and strip-reflected weight tripped every tolerance tried (1e-12, 1e-9, 1e-8). Kept leg records its edge weight, never raises. β = 0.0003 and 0.001 added to the sweep.
 - Case 1 echo: 1 − F = 3.0e-13, 3.6e-13, 2.8e-13 (3 seeds). Guard is now direction-aware with `guard_tol` = 1e-9 (decision 2026-11-25); the direction filter has a ~1e-11 artifact floor.
 - Forward leg alone puts up to 6e-11 into the left absorbing layer (upper-cone backscatter) and loses 6e-11 to 2.3e-10 of the norm, so
   an absorber-on echo cannot reach 1e-10. With the absorber off, 1 − F ≈ 3e-13. Decision (yours, 2026-11-25): echo runs use no absorber; `strength = 0` in `configs/echo.toml`, guard on the right edge only.
