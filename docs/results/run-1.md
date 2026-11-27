@@ -1,6 +1,35 @@
 # Run 1: Phase 1, skeleton and free propagation
 
-Status: **waiting on the hand-written `kinetic_step`** (task A5). Branch `phase-1`. Not yet accepted.
+Status (corrected 2026-11-26; the original said "waiting on the hand-written `kinetic_step`", which is no longer true): `kinetic_step` is
+implemented and its tests pass. Branch `phase-1`. Not signed off: no `v1` tag, and the Measured column below is blank.
+
+## In plain words: can we trust the code that moves an electron wave forward in time?
+
+### The question
+Everything in this project rests on one program that advances a graphene electron wave through time. If it leaks probability, moves the wave at the wrong speed, or drifts with the time step, every later result is suspect. Predicted answer: it conserves probability to round-off, moves the wave at speed 1, and its error shrinks 4-fold when the time step is halved.
+
+### The idea
+Cross a city by alternating short moves east and north. If you take half a step of one kind, a full step of the other, then half a step of the first again, the zigzag is symmetric and its error is much smaller. The program does this with two kinds of move: one where the landscape acts (easy in real space) and one where the wave travels (easy in momentum space), joined by a fast Fourier transform.
+
+### How we did it
+1. Build an odd-sized grid (odd sizes keep every momentum paired with its opposite, which time reversal needs later).
+2. Write the landscape step for each grid point.
+3. You derived and wrote the travel step by hand (the exact formula for free motion).
+4. Chain them into one symmetric step and repeat it many times.
+5. Test the pieces separately, then together.
+
+### How we know the code is right
+- Your travel step is compared with a general-purpose matrix exponential from SciPy at 50 random points. The test threshold is 1e-12.
+- Known answers: a free flat front must move at speed 1; a tilted packet must move at its predicted average velocity; the packet's centre is shifted by a known amount (the Berry shift, about (+0.25, −0.43) for a 30° packet), and the test checks for it.
+- A test that could fail: the stepper was first tested with stand-in travel steps, so a bug in the stepper and a bug in your formula could be told apart.
+- Rules fixed before data: the thresholds (for example 1e-10 for probability drift) are in the tests, and your three predictions are in the table below.
+- Error bars: not applicable here; these are exact-answer tests with fixed thresholds.
+
+### What we found
+The 15 tests that failed on 2026-11-18, only because your formula did not exist yet, now pass (checked 2026-11-26). The full suite is at 143 passed, 2 expected failures. Passing means the numbers are inside the thresholds. The actual values of your three predicted quantities (the probability drift after 1000 steps, the 30° packet's speed, the error ratio on halving the time step) were never written into this report, so the Measured column is still blank. The speed and cost numbers from the benchmark script are also not recorded in the repo.
+
+### Why it matters
+It is the positive control for the whole pipeline, like checking a docking program reproduces a known crystal pose before screening a library.
 
 ## Results
 
