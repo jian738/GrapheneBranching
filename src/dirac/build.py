@@ -143,6 +143,13 @@ def right_edge_region(cfg: dict, g: Grid) -> np.ndarray:
     return np.where(g.X >= g.x[0] + g.Lx / 2, layer, 0.0)
 
 
+def front_limit(cfg: dict, g: Grid) -> float:
+    """x (code units) where the front-position guard trips: the start of the right-edge region minus
+    [echo] guard_margin_sigmas front widths. The margin keeps the front's own Gaussian tail (e^{-32} at 8σ) out of the region."""
+    region_start = float(g.X[right_edge_region(cfg, g) > 0].min())
+    return region_start - cfg["echo"]["guard_margin_sigmas"] * cfg["front"]["sigma_x_lam"] * 2 * np.pi / cfg["physics"]["k0"]
+
+
 def echo_steps(cfg: dict) -> int:
     """Steps per leg for [echo] travel: the front covers `travel` (code units) at speed 1, so n = round(travel/dt)."""
     return int(round(cfg["echo"]["travel"] / cfg["time"]["dt"]))

@@ -18,9 +18,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))  # run from a checkout without installing the package
 
-from dirac.build import build_field_echo  # noqa: E402
+from dirac.build import build_field_echo, front_limit  # noqa: E402
 from dirac.config import load_config, save_params  # noqa: E402
-from dirac.echo import AbsorberContactError, AbsorberGuard, run_echo_multi, single_valley_reversal  # noqa: E402
+from dirac.echo import AbsorberContactError, FrontGuard, run_echo_multi, single_valley_reversal  # noqa: E402
 
 FIELDS = ["kind", "beta", "seed", "F_kept", "F_flipped", "one_minus_F_kept", "one_minus_F_flipped",
           "norm_forward", "norm_final_kept", "norm_final_flipped", "max_absorber_weight", "n_steps", "dt",
@@ -31,7 +31,7 @@ def one_run(cfg, kind, beta, seed):
     """Run the shared-forward kept/flipped echo for one (kind, beta, seed); returns a CSV row."""
     eps = 0.0 if kind == "clean" else cfg["disorder"]["eps"]
     s = build_field_echo(cfg, eps, seed, beta)
-    guard = AbsorberGuard(s["guard_W"], s["grid"], tol=cfg["echo"]["guard_tol"])
+    guard = FrontGuard(s["guard_W"], s["grid"], front_limit(cfg, s["grid"]), cfg["echo"]["guard_quantile"])
     res = run_echo_multi(s["psi0"], s["forward"], {"kept": s["forward"], "flipped": s["flipped"]},
                          single_valley_reversal, s["n_steps"], guard, unguarded=("kept",))
     k, f = res["kept"], res["flipped"]

@@ -11,9 +11,10 @@ add ~1e-11 errors. Exactness of the palindrome does not depend on the layer; the
 import numpy as np
 import pytest
 
-from dirac.build import branching_fields, build_echo_setup, echo_steps
+from dirac.build import branching_fields, build_echo_setup, echo_steps, front_limit
 from dirac.config import load_config
-from dirac.echo import (AbsorberContactError, AbsorberGuard, absorber_weight, fidelity, run_echo, run_echo_multi,
+from dirac.echo import (AbsorberContactError, AbsorberGuard, FrontGuard, absorber_weight, fidelity, leading_edge, run_echo,
+                        run_echo_multi,
                         single_valley_reversal)
 from dirac.grid import fft2, ifft2, norm2
 from dirac.propagate import StrangStepper, apply_2x2, kinetic_step, position_matrices, propagate
@@ -239,3 +240,50 @@ def test_unguarded_leg_records_but_does_not_raise_while_strict_legs_still_do(gri
     guard = AbsorberGuard(region, grid, tol=tol)
     res = run_echo_multi(psi0, stepper, {"a": stepper}, _identity, 20, guard, unguarded=("a",))["a"]
     assert res.max_absorber_weight == pytest.approx(w_end, rel=1e-6) and res.max_absorber_weight > tol
+
+
+# --- front-position guard (2026-11-25): trips on where the front is, ignores wrapped weight ---
+
+def test_leading_edge_of_a_gaussian_front_is_x0_plus_2p33_sigma(grid):
+    sigma = 0.75 * 2 * np.pi
+    psi = gaussian_front(grid, 6.0 * 2 * np.pi, sigma, 1.0)
+    expected = 6.0 * 2 * np.pi + 2.326 * sigma  # 99% point of |psi|² ∝ exp(-(x-x0)²/2σ²)
+    assert leading_edge(psi, grid, 0.99) == pytest.approx(expected, abs=grid.dx)
+    with pytest.raises(ValueError):
+        leading_edge(psi, grid, 1.0)
+
+
+def test_front_guard_ignores_tiny_wrapped_weight_but_catches_the_front(grid):
+    region = np.where(grid.X >= 12.0 * 2 * np.pi, 1.0, 0.0)
+    limit = 11.0 * 2 * np.pi
+    far = gaussian_front(grid, 4.0 * 2 * np.pi, 0.75 * 2 * np.pi, 1.0)
+    wrapped = far.copy()
+    wrapped[0, :, -5] += 1e-4  # amplitude 1e-4 -> weight ~1e-8 per site: stands in for the wrapped backscatter
+    guard = FrontGuard(region, grid, limit)
+    guard(far, 1)
+    guard(wrapped, 2)  # does not raise although weight sits inside the region
+    assert guard.max_weight > 1e-9 and guard.max_edge < limit
+    near = gaussian_front(grid, 10.0 * 2 * np.pi, 0.75 * 2 * np.pi, 1.0)
+    with pytest.raises(AbsorberContactError, match="reached"):
+        guard(near, 3)
+    guard.check(near, "record only", strict=False)  # records, never raises
+    assert guard.max_edge >= limit
+
+
+def test_front_guard_sees_a_small_transmitted_part_of_a_split_front(grid):
+    region = np.where(grid.X >= 12.0 * 2 * np.pi, 1.0, 0.0)
+    low = gaussian_front(grid, 4.0 * 2 * np.pi, 0.75 * 2 * np.pi, 1.0)
+    high = gaussian_front(grid, 10.5 * 2 * np.pi, 0.75 * 2 * np.pi, 1.0)
+    split = np.sqrt(0.95) * low + np.sqrt(0.05) * high  # 5% of the weight has run ahead
+    assert leading_edge(split, grid, 0.99) > 10.0 * 2 * np.pi  # a median would sit near 4 λ and miss it
+    with pytest.raises(AbsorberContactError):
+        FrontGuard(region, grid, 11.0 * 2 * np.pi)(split, 1)
+
+
+def test_production_front_limit_is_eight_widths_before_the_region():
+    cfg = load_config("configs/echo.toml")
+    s = build_echo_setup(cfg, cfg["disorder"]["eps"], 1000)
+    g = s["grid"]
+    region_start = g.X[s["guard_W"] > 0].min()
+    assert front_limit(cfg, g) == pytest.approx(region_start - 8 * 1.5 * 2 * np.pi)
+    assert front_limit(cfg, g) > 17.0 * 2 * np.pi + 36.0 * 2 * np.pi  # the planned end point (53 λ) is inside the limit

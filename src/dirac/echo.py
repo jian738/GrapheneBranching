@@ -90,6 +90,48 @@ class AbsorberGuard:
         self.check(psi, f"step {step}")
 
 
+def leading_edge(psi: np.ndarray, g: Grid, frac: float = 0.99) -> float:
+    """x below which a fraction `frac` of the weight lies, from the x-marginal of |psi|² (weighted quantile).
+
+    In: psi (..., 2, ny, nx); frac in (0, 1). Out: x in code units, accurate to one grid step.
+    Why a high quantile and not the centroid: a front that splits (strip reflection) must still be seen when only a small
+    part of it moves on; why not 1: weight of order 1e-8 wrapped around the periodic box must not count as "the front".
+    """
+    if not 0.0 < frac < 1.0:
+        raise ValueError(f"frac must be in (0, 1), got {frac}")
+    check_state(psi, g)
+    p = np.sum(np.abs(psi) ** 2, axis=tuple(range(psi.ndim - 1)))  # marginal over components and y, shape (nx,)
+    cum = np.cumsum(p)
+    return float(g.x[min(int(np.searchsorted(cum, frac * cum[-1])), g.nx - 1)])
+
+
+class FrontGuard(AbsorberGuard):
+    """Guard on where the FRONT is, not on how much weight sits in the right-edge region.
+
+    Raises AbsorberContactError when leading_edge(psi, frac) >= x_limit. It still records the weight in the region
+    (max_weight, as AbsorberGuard) and the furthest leading edge seen (max_edge), but never raises on weight.
+    Why (2026-11-25): with no absorber the box is periodic and the strip reflects part of the front, so weight of 1e-8
+    (β = 0.2) or more wraps into the region long before the front gets there; every weight tolerance chosen from a few seeds
+    failed on the next case. The thing the guard protects against, the front reaching the region where Ay is reset, is a
+    position, so the guard tests a position. tol is not used.
+    """
+
+    def __init__(self, W: np.ndarray, g: Grid, x_limit: float, frac: float = 0.99):
+        super().__init__(W, g, tol=float("inf"))
+        self.x_limit = float(x_limit)
+        self.frac = float(frac)
+        self.max_edge = -float("inf")
+
+    def check(self, psi: np.ndarray, where: str, strict: bool = True) -> None:
+        """Record region weight and leading edge; raise if the edge is at or past x_limit (unless strict is False)."""
+        self.max_weight = max(self.max_weight, absorber_weight(psi, self.W, self.grid))
+        edge = leading_edge(psi, self.grid, self.frac)
+        self.max_edge = max(self.max_edge, edge)
+        if strict and edge >= self.x_limit:
+            raise AbsorberContactError(f"{where}: the leading edge ({self.frac:.0%} of the weight) is at x = {edge:.1f}, "
+                                       f"past the limit {self.x_limit:.1f}: the front reached the right-edge region")
+
+
 @dataclass(frozen=True)
 class EchoResult:
     """F, 1 − F (raw difference; can be −2e-16 from round-off), norms after the forward leg and at the end,

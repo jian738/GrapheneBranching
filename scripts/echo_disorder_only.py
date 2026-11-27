@@ -13,9 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))  # run from a checkout without installing the package
 
-from dirac.build import build_echo_setup  # noqa: E402
+from dirac.build import build_echo_setup, front_limit  # noqa: E402
 from dirac.config import load_config, save_params  # noqa: E402
-from dirac.echo import AbsorberContactError, AbsorberGuard, run_echo, single_valley_reversal  # noqa: E402
+from dirac.echo import AbsorberContactError, FrontGuard, run_echo, single_valley_reversal  # noqa: E402
 
 
 def main() -> None:
@@ -30,7 +30,7 @@ def main() -> None:
     rows = []
     for seed in seeds:
         setup = build_echo_setup(cfg, cfg["disorder"]["eps"], seed)
-        guard = AbsorberGuard(setup["guard_W"], setup["grid"], tol=e["guard_tol"])
+        guard = FrontGuard(setup["guard_W"], setup["grid"], front_limit(cfg, setup["grid"]), e["guard_quantile"])
         try:
             res = run_echo(setup["psi0"], setup["stepper"], setup["stepper"], single_valley_reversal,
                            setup["n_steps"], guard)
