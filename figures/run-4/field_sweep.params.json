@@ -1,0 +1,105 @@
+{
+  "figure": "field_sweep.png",
+  "config": {
+    "physics": {
+      "k0": 1.0
+    },
+    "grid": {
+      "nx": 675,
+      "ny": 243,
+      "dx_lam": 0.125,
+      "dx": 0.7853981633974483
+    },
+    "time": {
+      "dt": 0.2
+    },
+    "front": {
+      "x0_lam": 17.0,
+      "sigma_x_lam": 1.5,
+      "x0": 106.81415022205297,
+      "sigma_x": 9.42477796076938
+    },
+    "disorder": {
+      "xi_lam": 5.0,
+      "eps": 0.1,
+      "seed": 1000,
+      "x_on_lam": 22.0,
+      "x_off_lam": 79.0,
+      "ramp_lam": 2.0,
+      "xi": 31.41592653589793,
+      "x_on": 138.23007675795088,
+      "x_off": 496.37163926718733,
+      "ramp": 12.566370614359172
+    },
+    "absorber": {
+      "width_lam": 5.0,
+      "strength": 0.0,
+      "width": 31.41592653589793
+    },
+    "echo": {
+      "travel_lam": 36.0,
+      "base_seed": 1000,
+      "n_seeds": 3,
+      "guard_tol": 1e-08,
+      "guard_margin_sigmas": 8,
+      "guard_quantile": 0.99,
+      "travel": 226.1946710584651
+    },
+    "field": {
+      "x1_lam": 22.0,
+      "x2_lam": 55.0,
+      "edge_lam": 2.0,
+      "x_reset_lam": 80.5,
+      "reset_w_lam": 0.7,
+      "x1": 138.23007675795088,
+      "x2": 345.57519189487726,
+      "edge": 12.566370614359172,
+      "x_reset": 505.7964172279567,
+      "reset_w": 4.39822971502571
+    },
+    "field_sweep": {
+      "beta": [
+        0.0,
+        0.0003,
+        0.001,
+        0.003,
+        0.01,
+        0.03,
+        0.1,
+        0.2,
+        0.3,
+        0.5
+      ],
+      "base_seed": 1000,
+      "n_seeds": 12,
+      "dt_check_seeds": 3
+    },
+    "_source": "/Users/jianwang/Projects/CHEM242_Graphene_Branching/configs/echo.toml"
+  },
+  "extra": {
+    "beta": [
+      0.0,
+      0.0003,
+      0.001,
+      0.003,
+      0.01,
+      0.03,
+      0.1,
+      0.2,
+      0.3,
+      0.5
+    ],
+    "n_seeds": 12,
+    "csv": "/Users/jianwang/Projects/CHEM242_Graphene_Branching/runs/field/field_sweep.csv",
+    "max_abs_one_minus_F_flipped": 1.984412634215005e-12,
+    "kept_beta0_max_abs": 4.034550471487819e-13
+  },
+  "git_revision": "f7a5759-dirty",
+  "versions": {
+    "python": "3.11.15",
+    "numpy": "1.26.4",
+    "scipy": "1.16.3",
+    "matplotlib": "3.11.0"
+  },
+  "created_utc": "2026-11-27T04:54:25+00:00"
+}
