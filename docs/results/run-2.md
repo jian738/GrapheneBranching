@@ -3,6 +3,35 @@
 Status: **pilot and onset sweep run** (50 runs: 5 ε × 10 seeds, seeds 1000–1009). Branch `phase-2`, stacked on `phase-1`. The
 lines below the sweep section were written on 2026-11-23, when nothing had run; the two lines that became false are corrected here.
 
+## In plain words: does the electron wave split into branches, and how fast does that happen as the landscape gets rougher?
+
+### The question
+When an electron crosses a smooth, bumpy landscape, it does not spread evenly. It piles into narrow bright streams that split further downstream, like rivers in a delta. We want to know how far the wave travels before the first branching, d_c, and how d_c shrinks as the bumps get stronger. Theory (Kaplan; Mattheakis et al.) predicts d_c grows as the bump strength ε to the power −2/3.
+
+### The idea
+Light through a rippled glass of water makes bright lines on the table. Rays bunch where the glass focuses them. Here the "glass" is a random potential and the rays are electron paths.
+
+### How we did it
+1. Make a random landscape from a seed, smoothed over 5 wavelengths.
+2. Send in a flat front of electron wave and add up how much probability passes each point (the fluence).
+3. Measure how uneven the fluence is across the width at each distance (the scintillation index, SI).
+4. Read off d_c from the SI curve.
+5. Repeat for 5 bump strengths ε (0.05 to 0.1) and 10 seeds each, 50 runs.
+6. Fit log d_c against log ε; get a 95% interval by resampling seeds.
+
+### How we know the code is right
+- The landscape generator reproduces its target correlation within 0.03 over 40 seeds, with exact zero mean and exact spread.
+- The SI and entropy measures were tested on known cases (uniform: SI = 0; random speckle: SI about 1).
+- Two ways of reading d_c (the rising edge and the first peak) were tested on made-up curves with the −2/3 slope built in. The edge reading gave −0.724 when its smoothing was too wide, and −1.012 when peak widths did not scale. So we chose the estimator and the smoothing before the sweep and kept the other as a cross-check.
+- Same seeds at every ε, so differences come from ε, not from luck.
+- Error bars: bootstrap over seeds. We have not checked them against an independent estimate.
+
+### What we found
+The map of one run shows bright streams that split downstream. Whether they count as branches is your call. d_c falls from 23.9 λ (ε = 0.05) to 15.7 λ (ε = 0.1) by the edge estimator, and from 35.4 λ to 20.1 λ by the first-peak estimator. The fitted slopes are −0.613 [−0.756, −0.489] and −0.832 [−1.041, −0.494]. Both intervals contain −2/3. But the curves do not collapse onto one shape when plotted against distance over d_c (residual 0.121, above the 0.06 we set for trouble), so the edge estimate is outside the regime where we validated it, and the two slopes differ by 0.22. This is neither a confirmation nor a refutation. Two of your predictions missed: the first peak was at 36.4 λ in the pilot (you said about 74 λ) and 20.1 λ at ε = 0.1 (you said 23 to 70 λ).
+
+### Why it matters
+It shows we have a branched flow worth trying to reverse. It is like checking that a screening library's hit rate matches its expected base rate before trusting enrichment numbers.
+
 ## Results
 
 ### Onset sweep (2026-11-25): fitted exponent −0.61 (edge) and −0.83 (peak); both CIs contain −2/3, the fit is not trustworthy
@@ -64,6 +93,20 @@ Which regime the real data are in is unknown until the pilot run.
 | 2 | Where does SI peak at ε = 0.1, in λ after the disorder onset? | About 46 λ (range 23–70 λ). Same scaling, with ε^(−2/3) = 4.6. The ε = 0.05 peak should be 2^(2/3) ≈ 1.59× farther out. | First SI peak 20.1 λ (edge: 15.7 λ). Below your range of 23–70 λ. The 1.59× ratio between ε = 0.05 and 0.1 came out 1.76 (peak) and 1.52 (edge). |
 | 3 | Fitted onset exponent (and is −2/3 inside its CI)? | Exponent ≈ −0.67, with −2/3 inside the CI. Expect a wide CI (roughly ±0.2–0.3): the sweep covers only a factor of 2 in ε, so −2/3 and the single-lens alternative −1/2 differ by only ~12% in peak position (1.59 vs 1.41 between the ends). | Edge −0.613 [−0.756, −0.489]; peak −0.832 [−1.041, −0.494]. −2/3 is inside both. Your CI width guess (±0.2–0.3) fits the peak estimator (±0.28) and is wider than the edge one (±0.13). Collapse residual 0.121: treat as unreliable. |
 | 4 | After the peak, does SI settle near 1 (speckle) or stay above it? | Stays above 1 within the window. At ε = 0.1 the window is only about 2.7 branching lengths, which is too short for branches to overlap into speckle. |  Pilot: no. SI falls to about 1 by 85 λ after onset, then oscillates 0.7–1.4 and ends near 0.65, below 1 (one seed, ε = 0.05 only). |
+### Figures (copies in `run-2-figures/`; originals and their `.params.json` stay in `figures/run-2/`)
+
+![Pilot map](run-2-figures/branched_flow_eps0.0500_seed1000.png)
+
+*Figure 1. Pilot run, ε = 0.05, ξ = 5 λ, seed 1000. Top to bottom: the random potential (the grey strip at left is the disorder-free launch region); the probability density at t = 140; the fluence, where bright streams fan out and split; the scintillation index across y, with the first peak at d_c = 36.4 λ after the disorder onset (blue dot); the transverse entropy, which falls from ln n_y = 6.0 to about 5.4. One seed only.*
+
+![SI curves and fit](run-2-figures/onset.png)
+
+*Figure 2. Left: SI averaged over 10 seeds for the five ε, with the edge-estimator d_c marked. Right: d_c against ε on log axes with the least-squares fit (slope −0.61, 95% CI [−0.76, −0.49]) and a reference line of slope −2/3.*
+
+![Collapse test](run-2-figures/onset_collapse.png)
+
+*Figure 3. The same SI curves against distance divided by d_c. If the curves had one shape they would lie on top of each other (residual 0). Residual 0.121: the rising edge lines up, but the peak heights differ (about 1.6 to 1.9 by eye) and the tails separate. The rise at 5 to 6 d_c is near the end of the analysis window; we have not investigated it.*
+
 ## Walkthrough
 
 - `potentials.gaussian_random_potential`: white noise filtered by exp(−k²ξ²/4), so ⟨V(r)V(0)⟩ = V_rms² exp(−r²/2ξ²).
